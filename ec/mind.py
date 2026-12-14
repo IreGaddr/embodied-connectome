@@ -1,0 +1,249 @@
+"""The Embodied Connectome as a mind of a corpus: the brain's columns on the fly's plan,
+predicting the next thought a level of concepts at a time, with the pattern synapse set grown
+in its mushroom body.
+
+A stretch of the corpus is a run of thoughts of 24 word pieces. Its columns (each a state of the
+brain's 7,410 kinds of nerve cell):
+
+  memory   each thought but the last, as its codes add up to (the codec's latent) taken in at
+           12 places, as the game's mind takes in the thoughts before; a thought's memory
+           columns see those of the thoughts up to it, never later ones (a memory is laid down
+           when its thought is had);
+  groups   for each thought after the first, the moment of thinking it: the word pieces of the
+           thought just before, one column a piece, as words are heard; and for each level of
+           the thought, a column for each of its parts: 1, 2, 3, 4, 6, 8 and 12 for the codec's
+           seven levels of concepts, and 24 for its word pieces. A group sees the memory of the
+           thoughts before its own; inside it the heard pieces see one another, and a level's
+           columns see the heard pieces and their own level.
+
+Thinking (ec/codec.py): a level's columns take in what the levels before add up to (the thought
+so far) and give out that level's codes, all at once. Taught every group of a stretch at once
+(each level given the true levels before it), so a stretch of 17 thoughts teaches 16 of them;
+run a level at a time, the memory worked once and kept (`remember`, `think`).
+
+Words, memories and thoughts have no sense cells: they come in at the brain's own cells of inner
+state, as in the game. Which column each is, is told to every kind.
+
+Rationale is read from the finest level's columns' output cells (MBON kinds): with a whole
+candidate thought in mind, how well it fits (taught on true thoughts and near misses, which come
+in as more groups of the stretch). Creativity is the mushroom body's loosened APL when imagining
+(ec/pattern.py).
+"""
+import math
+from dataclasses import dataclass, field
+
+import numpy as np
+import torch
+import torch.nn as nn
+import torch.nn.functional as F
+from torch.utils.checkpoint import checkpoint
+
+from .codec import LENGTH, LEVELS, THOUGHT_LEVELS, shrink
+from .connectome import BrainHop, share_threshold
+from .pattern import MushroomBody, PatternSynapses
+from .plan import BRAIN, INNER
+
+MEMORY_PLACES = 12
+GROUP = LENGTH + sum(THOUGHT_LEVELS)        # columns of a moment: heard pieces and every level (84)
+PIECES = len(LEVELS)                        # the level that is the word pieces
+
+
+@dataclass
+class MindConfig:
+    thoughts: int = 17               # thoughts in a stretch: 16 memories at most before a thought
+    hops: int = 6
+    rank: int = 192
+    heads: int = 4
+    entry: int = 256
+    read: int = 512
+    pattern_hops: tuple = (2, 4)     # hops whose columns have a mushroom body (empty: none)
+    pattern: PatternSynapses = field(default_factory=PatternSynapses)
+    checkpoint: bool = True
+
+    def to_dict(self):
+        d = dict(self.__dict__)
+        d["pattern"] = self.pattern.to_dict()
+        d["pattern_hops"] = list(self.pattern_hops)
+        return d
+
+    @staticmethod
+    def from_dict(d):
+        d = dict(d)
+        d["pattern"] = PatternSynapses(**d["pattern"])
+        d["pattern_hops"] = tuple(d["pattern_hops"])
+        return MindConfig(**d)
+
+
+def group_roles():
+    """The level of each column of a group: -1 for the heard pieces, then each level's."""
+    return [-1] * LENGTH + [lv for lv, n in enumerate(THOUGHT_LEVELS) for _ in range(n)]
+
+
+def level_columns(levels):
+    """Places within a group of the heard pieces and the columns of `levels`."""
+    roles = group_roles()
+    return [i for i, r in enumerate(roles) if r == -1 or r in levels]
+
+
+class Masks:
+    """Who may look at whom, made once for each shape."""
+
+    def __init__(self):
+        self._cache = {}
+
+    def get(self, device, memories, groups_at, levels=None):
+        """memories: thoughts in memory; groups_at: for each group, how many of those thoughts it
+        may see; levels: the levels whose columns the groups have (None: all)."""
+        key = (str(device), memories, tuple(groups_at), None if levels is None else tuple(levels))
+        if key not in self._cache:
+            r = memories * MEMORY_PLACES
+            thought_of = torch.arange(r) // MEMORY_PLACES
+            mm = thought_of[None, :] <= thought_of[:, None]
+            gm = thought_of[None, :] < torch.tensor(groups_at)[:, None]
+            roles = torch.tensor(group_roles())
+            if levels is not None:
+                roles = roles[torch.tensor(level_columns(levels))]
+            heard = roles < 0
+            gg = heard[None, :] | ((roles[None, :] == roles[:, None]) & ~heard[:, None])
+            gg &= ~(heard[:, None] & ~heard[None, :])
+            def m(ok):
+                return torch.zeros(ok.shape).masked_fill(~ok, float("-inf")).to(device)
+            self._cache[key] = {"mm": m(mm), "gm": m(gm), "gg": m(gg)}
+        return self._cache[key]
+
+
+class ConnectomeMind(nn.Module):
+    def __init__(self, plan, vocab, latent, codes, config: MindConfig):
+        super().__init__()
+        self.config = config
+        self.vocab, self.latent, self.codes = vocab, latent, codes
+        self.kinds = plan.size[BRAIN]
+        self.masks = Masks()
+        self.hops = nn.ModuleList(BrainHop(plan, config.rank, config.heads) for _ in range(config.hops))
+        self.bodies = nn.ModuleDict({str(h): MushroomBody(plan, config.pattern, seed=1000 + h) for h in config.pattern_hops})
+        self.final_gain = nn.Parameter(torch.ones(self.kinds))
+        self.final_bias = nn.Parameter(torch.zeros(self.kinds))
+        self.register_buffer("inner", torch.tensor(plan.kinds_of(BRAIN, [INNER]), dtype=torch.long))
+        mbon = plan.mushroom_body()["mbon"]
+        self.register_buffer("mbon", torch.tensor(mbon, dtype=torch.long))
+        self.word = nn.Embedding(vocab, config.entry)
+        self.thought_in = nn.Linear(latent, config.entry)
+        self.enter = nn.Linear(config.entry, len(self.inner), bias=False)
+        memories = config.thoughts - 1
+        self.memory_when = nn.Parameter(torch.randn(memories, config.entry) * 0.02)
+        self.memory_place = nn.Parameter(torch.randn(MEMORY_PLACES, config.entry) * 0.02)
+        self.group_when = nn.Parameter(torch.randn(config.thoughts, config.entry) * 0.02)
+        self.group_role = nn.Parameter(torch.randn(GROUP, config.entry) * 0.02)
+        self.tell = nn.Linear(config.entry, self.kinds, bias=False)
+        self.read = nn.Linear(self.kinds, config.read, bias=False)
+        self.to_codes = nn.ModuleList(nn.Linear(config.read, codes) for _ in LEVELS)
+        self.to_pieces = nn.Linear(config.read, vocab)
+        self.valence = nn.Linear(len(mbon), 1)
+        nn.init.normal_(self.enter.weight, std=1.0 / math.sqrt(config.entry))
+        nn.init.normal_(self.tell.weight, std=0.5 / math.sqrt(config.entry))
+
+    # --- first states ---
+
+    def _columns(self, entering, which):
+        e = self.enter(entering)
+        x = e.new_zeros(*e.shape[:-1], self.kinds).index_copy(-1, self.inner, e)
+        return x + self.tell(which).to(x.dtype)
+
+    def memory_start(self, memory):
+        """memory [B, M, LENGTH, latent] (the thoughts as their codes add up to) -> [B, M*12, kinds]."""
+        b, m = memory.shape[:2]
+        places = shrink(memory.reshape(b * m, LENGTH, self.latent), MEMORY_PLACES).reshape(b, m * MEMORY_PLACES, self.latent)
+        which = (self.memory_when[:m, None, :] + self.memory_place[None, :, :]).reshape(m * MEMORY_PLACES, -1)
+        return self._columns(self.thought_in(places), which)
+
+    def group_start(self, heard, so_far, when, levels=None):
+        """heard [B, T, LENGTH] pieces; so_far: for each level in `levels` (all if None)
+        [B, T, LENGTH, latent], what the levels before it add up to; when [T]: each group's
+        place in the stretch -> [B, T, G, kinds]."""
+        levels = list(range(len(THOUGHT_LEVELS))) if levels is None else list(levels)
+        b, t = heard.shape[:2]
+        parts = [self.word(heard)]
+        for s, lv in zip(so_far, levels):
+            parts.append(self.thought_in(shrink(s.reshape(b * t, LENGTH, self.latent), THOUGHT_LEVELS[lv]).reshape(b, t, THOUGHT_LEVELS[lv], self.latent)))
+        entering = torch.cat(parts, 2)
+        cols = torch.tensor(level_columns(levels), device=heard.device)
+        which = self.group_when[when][:, None, :] + self.group_role[cols][None, :, :]
+        return self._columns(entering, which)
+
+    def final(self, x):
+        norm = x * torch.rsqrt(x.float().pow(2).mean(-1, keepdim=True) + 1e-6).to(x.dtype)
+        return F.gelu(norm * self.final_gain + self.final_bias)
+
+    def outputs(self, rates, levels):
+        """Rates of groups' columns [B, T, G', N] (heard pieces first, then `levels`) -> each
+        level's scores [B, T, n, codes or vocab] and the valence [B, T] (when the pieces' level
+        is among them)."""
+        h = rates[:, :, LENGTH:]
+        hidden = F.gelu(self.read(h))
+        out, at = [], 0
+        valence = None
+        for lv in levels:
+            n = THOUGHT_LEVELS[lv]
+            part = hidden[:, :, at:at + n]
+            out.append(self.to_codes[lv](part) if lv < PIECES else self.to_pieces(part))
+            if lv == PIECES:
+                valence = self.valence(h[:, :, at:at + n][..., self.mbon]).mean(2).squeeze(-1)
+            at += n
+        return out, valence
+
+    def _body(self, h):
+        return self.bodies[str(h)] if str(h) in self.bodies else None
+
+    # --- taught: a whole stretch at once ---
+
+    def forward(self, memory, heard, so_far, when, language=1.0, held=1.0):
+        """memory [B, M, LENGTH, latent]; heard [B, T, LENGTH]; so_far: for each of the eight
+        levels [B, T, LENGTH, latent]; when [T] (the thought each group thinks, 1..M: it sees the
+        memories before it). -> each level's scores, and the valence of each group's thought."""
+        x_mem = self.memory_start(memory)
+        x_grp = self.group_start(heard, so_far, when)
+        masks = self.masks.get(x_grp.device, memory.shape[1], when.tolist())
+        # (as tensors: a compiled hop serves every person's synapse set without being made again)
+        threshold = torch.tensor(share_threshold(language), device=x_grp.device)
+        state = {"held": torch.tensor(float(held), device=x_grp.device)}
+        for h, hop in enumerate(self.hops):
+            if self.config.checkpoint and self.training:
+                x_mem, x_grp = checkpoint(hop, x_mem, x_grp, masks, threshold, self._body(h), state, use_reentrant=False)
+            else:
+                x_mem, x_grp = hop(x_mem, x_grp, masks, threshold, self._body(h), state)
+        return self.outputs(self.final(x_grp), list(range(len(THOUGHT_LEVELS))))
+
+    # --- run: the memory once, then a thought a level at a time ---
+
+    @torch.no_grad()
+    def remember(self, memory, language=1.0, held=1.0):
+        """The memory columns worked through every hop: their rates at each hop."""
+        x = self.memory_start(memory)
+        masks = self.masks.get(x.device, memory.shape[1], [memory.shape[1]])
+        threshold = share_threshold(language)
+        kept = []
+        for h, hop in enumerate(self.hops):
+            x, r = hop.memory_only(x, masks, threshold, self._body(h), {"held": held})
+            kept.append(r)
+        return kept
+
+    @torch.no_grad()
+    def think(self, kept, heard, so_far, levels, language=1.0, held=1.0, loosen=0.0, generator=None, record=None):
+        """One group (the next thought) with the memory kept by `remember`: heard [B, LENGTH];
+        so_far for each of `levels` [B, LENGTH, latent]. -> scores of those levels, valence."""
+        memories = kept[0].shape[1] // MEMORY_PLACES
+        when = torch.tensor([memories], device=heard.device)
+        x = self.group_start(heard[:, None], [s[:, None] for s in so_far], when, levels)
+        masks = self.masks.get(x.device, memories, [memories], levels)
+        threshold = share_threshold(language)
+        state = {"held": held, "loosen": loosen, "generator": generator, "record": record}
+        for h, hop in enumerate(self.hops):
+            _, x = hop(None, x, masks, threshold, self._body(h), state, r_mem=kept[h])
+        out, valence = self.outputs(self.final(x), list(levels))
+        return [o[:, 0] for o in out], (valence[:, 0] if valence is not None else None)
+
+    def parameter_counts(self):
+        total = sum(p.numel() for p in self.parameters())
+        synapses = sum(h.within.raw.numel() + h.tuning.raw.numel() for h in self.hops)
+        pattern = sum(p.numel() for b in self.bodies.values() for p in b.parameters())
+        return {"total": total, "plan_synapses": synapses, "pattern": pattern, "outside_pattern": total - pattern}

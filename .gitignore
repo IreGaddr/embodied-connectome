@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+data/corpus/
+data/bench/
+runs/
+logs/
+scratch/
+results/*.npy
+results/*.generations.json

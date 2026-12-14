@@ -1,0 +1,105 @@
+"""Gathers every model's results and every run's training log into results/summary.json and
+results/report.md: the hypothesis's answer, task by task, with what each model cost to train.
+
+    python -m ec.report
+"""
+import json
+import math
+from pathlib import Path
+
+import numpy as np
+
+ROOT = Path(__file__).resolve().parent.parent
+RESULTS = ROOT / "results"
+RUNS = ROOT / "runs"
+
+GROUPS = {
+    "pattern": ["pattern_letters", "pattern_numbers", "pattern_motifs", "pattern_induction", "pattern_analogy"],
+    "discrimination": ["blimp", "corpus_near_miss"],
+    "reasoning": ["arc_easy", "arc_challenge", "piqa", "hellaswag", "winogrande", "sciq", "openbookqa"],
+}
+CHANCE = {"pattern_letters": 0.25, "pattern_numbers": 0.25, "pattern_motifs": 0.25, "pattern_induction": 0.25, "pattern_analogy": 0.25,
+          "blimp": 0.5, "corpus_near_miss": 0.25, "arc_easy": 0.25, "arc_challenge": 0.25, "piqa": 0.5, "hellaswag": 0.25,
+          "winogrande": 0.5, "sciq": 0.25, "openbookqa": 0.25}
+
+# The models, in the report's order, with what they are.
+MODELS = [
+    ("ec16", "Embodied Connectome, pattern set 16x the fly"),
+    ("tf_tokens", "Transformer 225 M, same pieces as the Connectome"),
+    ("tf_hours", "Transformer 225 M, same GPU hours as the Connectome"),
+    ("SmolLM2-135M", "SmolLM2-135M (open, 2 T pieces)"),
+    ("SmolLM2-360M", "SmolLM2-360M (open, 4 T pieces)"),
+]
+ABLATION = [("ec0_20m", 0), ("ec1_20m", 1), ("ec4_20m", 4), ("ec16_20m", 16)]
+ABLATION_TF = "tf_20m"
+
+
+def load(name):
+    p = RESULTS / f"{name}.json"
+    return json.loads(p.read_text()) if p.exists() else None
+
+
+def group_scores(res, key="accuracy"):
+    out = {}
+    for g, tasks in GROUPS.items():
+        accs = [res["tasks"][t][key] for t in tasks if t in res.get("tasks", {}) and key in res["tasks"][t]]
+        # above chance, averaged: each task's share of the way from chance to all right
+        lift = [(res["tasks"][t][key] - CHANCE[t]) / (1 - CHANCE[t]) for t in tasks if t in res.get("tasks", {}) and key in res["tasks"][t]]
+        out[g] = {"accuracy": float(np.mean(accs)) if accs else None, "above_chance": float(np.mean(lift)) if lift else None}
+    return out
+
+
+def curve(run, key="val_nats"):
+    p = RUNS / run / "log.jsonl"
+    if not p.exists():
+        return []
+    rows = [json.loads(line) for line in p.read_text().splitlines() if line.strip()]
+    return [{"tokens": r["tokens"], "gpu_hours": r["gpu_hours"], "pflops": r["pflops"], key: r[key]} for r in rows if key in r]
+
+
+def main():
+    meta = json.loads((ROOT / "data" / "corpus" / "meta.json").read_text())
+    bytes_per_token = meta["splits"]["val"]["bytes"] / meta["splits"]["val"]["tokens"]
+    summary = {"models": [], "ablation": [], "curves": {}, "people": None}
+    for name, label in MODELS:
+        res = load(name)
+        if res is None:
+            continue
+        row = {"name": name, "label": label, "kind": res.get("kind"), "parameters": res.get("parameters"),
+               "training": res.get("training"), "bits_per_byte": res.get("bits_per_byte"), "lambada_nats_per_word": res.get("lambada_nats_per_word"),
+               "tasks": res.get("tasks"), "groups": group_scores(res), "creativity": res.get("creativity"),
+               "creativity_breaches": res.get("creativity_breaches")}
+        if res.get("kind") == "embodied_connectome":
+            row["groups_with_rationale"] = group_scores(res, "accuracy_with_rationale")
+            row["groups_rationale_only"] = group_scores(res, "accuracy_rationale_only")
+            summary["people"] = res.get("people")
+            row["pattern"] = res.get("pattern")
+        summary["models"].append(row)
+    for name, density in ABLATION + [(ABLATION_TF, None)]:
+        res = load(name)
+        if res is None:
+            continue
+        summary["ablation"].append({"name": name, "density": density, "bits_per_byte": res.get("bits_per_byte"), "groups": group_scores(res),
+                                    "training": res.get("training"), "parameters": res.get("parameters"),
+                                    "tasks": res.get("tasks")})
+    for run in ["ec16", "tf_hours", "tf_tokens", "ec0_20m", "ec1_20m", "ec4_20m", "ec16_20m", "tf_20m"]:
+        c = curve(run)
+        if c:
+            # held-out nats a piece -> bits a byte (the same pieces for every one of our runs)
+            summary["curves"][run] = [dict(r, bits_per_byte=r["val_nats"] / math.log(2) / bytes_per_token) for r in c]
+    (RESULTS / "summary.json").write_text(json.dumps(summary, indent=1))
+    lines = ["# Embodied Connectome against a traditional LLM", ""]
+    lines.append("| Model | Params | Pieces taught | GPU h | kWh | Bits/byte | Pattern | Discrimination | Reasoning |")
+    lines.append("|---|---|---|---|---|---|---|---|---|")
+    for m in summary["models"]:
+        t = m["training"] or {}
+        g = m["groups"]
+        lines.append(f"| {m['label']} | {m['parameters']['total'] / 1e6:.0f} M | {t.get('tokens', 0) / 1e6:.0f} M | {t.get('gpu_hours', float('nan')):.1f} | "
+                     f"{t.get('energy_kwh', float('nan')):.2f} | {m['bits_per_byte'] or float('nan'):.3f} | "
+                     f"{100 * (g['pattern']['accuracy'] or 0):.1f} % | {100 * (g['discrimination']['accuracy'] or 0):.1f} % | {100 * (g['reasoning']['accuracy'] or 0):.1f} % |")
+    (RESULTS / "report.md").write_text("\n".join(lines) + "\n")
+    print("\n".join(lines))
+
+
+if __name__ == "__main__":
+    main()

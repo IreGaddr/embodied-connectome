@@ -1,0 +1,21 @@
+fly_connectome.rvcn: the kinds of nerve cell of a male fruit fly's brain and nerve cord, the
+transmitter each uses and the numbers of synapses each kind makes on each other kind. LostVale's
+people think with a network wired on this plan (ragnavoxel/include/ragnavoxel/humanity/Connectome.hpp).
+
+Made from the male CNS connectome, release v1.0, of the FlyEM Project at HHMI's Janelia Research
+Campus with its collaborators at the University of Cambridge's Department of Zoology, the MRC
+Laboratory of Molecular Biology and Google Research.
+https://male-cns.janelia.org
+
+  S. Berg et al., "Sexual dimorphism in the complete connectome of the Drosophila male central
+  nervous system", bioRxiv (2025).
+
+The dataset is licensed under the Creative Commons Attribution 4.0 International licence (CC BY 4.0):
+https://creativecommons.org/licenses/by/4.0/
+
+Changes made: the release's tables of neurons, their transmitters and their neuron-to-neuron
+synapse counts were summed by cell type (tools/mind/build_connectome.py): 164,506 typed neurons
+into 11,751 types, each with its superclass, class, subclass, body region, most common transmitter
+and neuron count; the synapses between each pair of types added up, and pairs with fewer than ten
+left out (925,633 pairs kept, carrying 93.8 % of the synapses). No neuron's shape or position is
+included.
