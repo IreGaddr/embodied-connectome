@@ -86,7 +86,10 @@ def level_columns(levels):
 
 
 class Masks:
-    """Who may look at whom, made once for each shape."""
+    """Who may look at whom. The parts that depend only on the shapes (memory to memory, within
+    the groups) are made once for each shape; a group's sight of memory depends on which thought
+    it stands for, which changes from lesson to lesson (near misses stand in for any thought), so
+    that part is made each call, small and on the card."""
 
     def __init__(self):
         self._cache = {}
@@ -94,22 +97,29 @@ class Masks:
     def get(self, device, memories, groups_at, levels=None):
         """memories: thoughts in memory; groups_at: for each group, how many of those thoughts it
         may see; levels: the levels whose columns the groups have (None: all)."""
-        key = (str(device), memories, tuple(groups_at), None if levels is None else tuple(levels))
+        groups_at = list(groups_at)
+        key = (str(device), memories, len(groups_at), None if levels is None else tuple(levels))
         if key not in self._cache:
             r = memories * MEMORY_PLACES
             thought_of = torch.arange(r) // MEMORY_PLACES
             mm = thought_of[None, :] <= thought_of[:, None]
-            gm = thought_of[None, :] < torch.tensor(groups_at)[:, None]
             roles = torch.tensor(group_roles())
             if levels is not None:
                 roles = roles[torch.tensor(level_columns(levels))]
             heard = roles < 0
             gg = heard[None, :] | ((roles[None, :] == roles[:, None]) & ~heard[:, None])
             gg &= ~(heard[:, None] & ~heard[None, :])
-            def m(ok):
-                return torch.zeros(ok.shape).masked_fill(~ok, float("-inf")).to(device)
-            self._cache[key] = {"mm": m(mm), "gm": m(gm), "gg": m(gg)}
-        return self._cache[key]
+            self._cache[key] = {"mm": _blocked(mm).to(device), "gg": _blocked(gg).to(device),
+                                "thought_of": thought_of.to(device)}
+        made = self._cache[key]
+        at = torch.tensor(groups_at, dtype=torch.long).to(device, non_blocking=True)
+        gm = _blocked(made["thought_of"][None, :] < at[:, None])
+        return {"mm": made["mm"], "gm": gm, "gg": made["gg"]}
+
+
+def _blocked(ok):
+    """A boolean sight matrix as an additive attention mask: 0 where one may look, -inf elsewhere."""
+    return torch.zeros(ok.shape, device=ok.device).masked_fill(~ok, float("-inf"))
 
 
 class ConnectomeMind(nn.Module):

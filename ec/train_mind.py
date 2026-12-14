@@ -65,7 +65,6 @@ def build(config, codec, device="cuda"):
     plan = Plan(PLAN, CONNECTOME)
     return ConnectomeMind(plan, codec.vocab, codec.latent, codec.codes, config).to(device)
 
-
 @torch.no_grad()
 def validate(mind, teacher, windows, micro):
     """Nats a piece on held-out stretches (every target thought, true levels so far, the whole set)."""
@@ -237,7 +236,9 @@ def main():
         sums /= settings["accumulate"]
         if cost.steps % 10 == 0:
             log.write(step=cost.steps, nats=sums[0], bits_per_byte=sums[0] / math.log(2) * data.meta()["splits"]["train"]["tokens"] / data.meta()["splits"]["train"]["bytes"],
-                      rationale=sums[1], rationale_right=sums[2], language=lang, held=held, lr=sched(cost.steps), **cost.summary())
+                      rationale=sums[1], rationale_right=sums[2], language=lang, held=held, lr=sched(cost.steps),
+                      gpu_peak_gb=round(torch.cuda.max_memory_allocated() / 2**30, 2), gpu_reserved_gb=round(torch.cuda.memory_reserved() / 2**30, 2), **cost.summary())
+            torch.cuda.reset_peak_memory_stats()
         if cost.steps % settings["val_every"] == 0 or cost.steps == total_steps:
             v, lv = validate(mind, teacher, windows, settings["micro"])
             log.write(step=cost.steps, val_nats=v, val_levels=lv, **cost.summary())
