@@ -54,6 +54,8 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
+from . import kernels
+
 from .plan import BRAIN, EXCITES, QUIETS
 
 
@@ -177,8 +179,12 @@ class MushroomBody(nn.Module):
         drive = torch.where(holds, drive, torch.full_like(drive, -3.0e4))
         k_max = max(1, int(round(self.winners * self.cells)))
         k = (self.winners * n_held).round().clamp(1, k_max).long()
-        top = torch.topk(drive.detach(), k_max + 1, dim=-1).values
-        level = top.index_select(-1, k.reshape(1))                     # APL: the next cell's drive
+        if drive.is_cuda:
+            # APL: the next cell's drive, found by counting (ec/kernels.py), exact as topk.
+            level = kernels.apl_level(drive.detach(), k.reshape(1))
+        else:
+            top = torch.topk(drive.detach(), k_max + 1, dim=-1).values
+            level = top.index_select(-1, k.reshape(1))
         return F.relu(drive - level) * holds
 
     def forward(self, near, state=None):

@@ -20,6 +20,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
+from . import kernels
 from .plan import BRAIN, EXCITES, QUIETS, TUNES
 
 
@@ -100,6 +101,12 @@ class Synapses(nn.Module):
             rank[by_strength] = (place * 256) // np.repeat(counts, counts)
         self.register_buffer("rank", torch.tensor(rank, dtype=torch.int16), persistent=False)
         self.connections = len(syn)
+        # The connections as the sparse kernels take them (ec/kernels.py), by receiving kind and
+        # by sending kind.
+        csr = kernels.csr_of(self.index, self.shape[0], self.shape[1])
+        for name, t in zip(("rowptr", "cols", "t_rowptr", "t_cols", "t_order", "rows"), csr):
+            self.register_buffer(name, t, persistent=False)
+        self.dense = False          # (True: the dense half-precision product, the kernels' reference)
 
     def values(self, threshold=256):
         """The strengths; with a threshold (a number or a 0-d tensor) below 256, only those of
@@ -118,7 +125,11 @@ class Synapses(nn.Module):
         if self.senders is not None:
             rates = rates[..., self.sender_index]
             n = self.senders
-        return _Hop.apply(rates.reshape(b * t, n), self.values(threshold), self.index, self.shape).reshape(b, t, self.shape[0])
+        flat = rates.reshape(b * t, n)
+        if self.dense or not flat.is_cuda:
+            return _Hop.apply(flat, self.values(threshold), self.index, self.shape).reshape(b, t, self.shape[0])
+        out = kernels.synapses(flat, self.values(threshold), self.rowptr, self.cols, self.t_rowptr, self.t_cols, self.t_order, self.rows, self.shape[0])
+        return out.reshape(b, t, self.shape[0])
 
 
 def share_threshold(share):
