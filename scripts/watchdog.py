@@ -54,7 +54,7 @@ def current_run():
 
 
 def trainer_pids(name):
-    out = subprocess.run(["pgrep", "-f", f"python -m ec.train_\\w+ --name {name}( |$)"], capture_output=True, text=True).stdout
+    out = subprocess.run(["pgrep", "-f", f"^\\S*python\\S* -m ec.train_\\w+ --name {name}( |$)"], capture_output=True, text=True).stdout
     return [int(p) for p in out.split()]
 
 
