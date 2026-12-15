@@ -185,6 +185,18 @@ def open_stream_bits(om, windows, ours):
     return nats, nbytes
 
 
+def limited(items, limit):
+    """At most `limit` items of each task, in their order (all of them when limit is 0)."""
+    if not limit:
+        return items
+    seen, out = {}, []
+    for it in items:
+        if seen.get(it["task"], 0) < limit:
+            seen[it["task"]] = seen.get(it["task"], 0) + 1
+            out.append(it)
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--mind", default="")
@@ -195,6 +207,8 @@ def main():
     ap.add_argument("--windows", type=int, default=400)
     ap.add_argument("--creativity-prompts", type=int, default=150)
     ap.add_argument("--samples", type=int, default=8)
+    ap.add_argument("--limit", type=int, default=0, help="at most this many items of each task (a quick check of the whole pipeline)")
+    ap.add_argument("--tag", default="", help="written as results/<model><tag>.json")
     a = ap.parse_args()
     free, pids = gpu_free()
     if not free:
@@ -205,7 +219,7 @@ def main():
         return
     parts = set(a.parts.split(","))
     ours = OurTokens()
-    name = a.mind or a.transformer or a.open.split("/")[-1]
+    name = (a.mind or a.transformer or a.open.split("/")[-1]) + a.tag
     out_path = RESULTS / f"{name}.json"
     res = json.loads(out_path.read_text()) if out_path.exists() else {}
     res["model"] = name
@@ -254,7 +268,7 @@ def main():
         print("bits per byte", res["bits_per_byte"], flush=True)
         save()
     if "tasks" in parts:
-        items = T.load("pattern") + T.load("blimp") + T.load("corpus_near_miss") + T.load("reasoning")
+        items = limited(T.load("pattern") + T.load("blimp") + T.load("corpus_near_miss") + T.load("reasoning"), a.limit)
         dev, test = split(items)
         t0 = time.time()
         test_scored = score_items(scorer, test)
@@ -279,7 +293,7 @@ def main():
             print(task, json.dumps(r), flush=True)
         save()
     if "lambada" in parts:
-        items = T.load("lambada")
+        items = limited(T.load("lambada"), a.limit)
         sc = scorer.candidates([(it["context"], it["word"]) for it in items])
         res["lambada_nats_per_word"] = float(np.mean([s for s, _, _ in sc]))
         print("lambada", res["lambada_nats_per_word"], flush=True)
@@ -331,7 +345,7 @@ def main():
         from ..pattern import pattern_synapses_of
         people = []
         windows = fixed_windows("val", 17 * LENGTH, 120, seed=78)
-        pitems = T.load("pattern")
+        pitems = limited(T.load("pattern"), a.limit)
         for iq in (70, 85, 100, 115, 130, 145):
             z = (iq - 100) / 15
             lang = float(np.clip(0.62 + 0.11 * z, 0.3, 1.0))

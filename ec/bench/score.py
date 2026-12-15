@@ -172,9 +172,12 @@ class TokenScorer:
         jobs.sort(key=lambda j: len(j[2]))
         k = 0
         while k < len(jobs):
-            longest = len(jobs[k][2])
-            per = max(1, self.batch_tokens // max(longest, 1))
-            chunk = jobs[k:k + per]
+            # (jobs are sorted shortest first: take as many as fit the budget at the length of
+            # the longest one taken)
+            n = 1
+            while k + n < len(jobs) and (n + 1) * len(jobs[k + n][2]) <= self.batch_tokens:
+                n += 1
+            chunk = jobs[k:k + n]
             longest = max(len(j[2]) for j in chunk)
             ids = torch.full((len(chunk), longest), self.end, dtype=torch.long)
             for r, (_, _, w) in enumerate(chunk):
