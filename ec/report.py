@@ -24,7 +24,8 @@ CHANCE = {"pattern_letters": 0.25, "pattern_numbers": 0.25, "pattern_motifs": 0.
 
 # The models, in the report's order, with what they are.
 MODELS = [
-    ("ec16", "Embodied Connectome, pattern set 16x the fly"),
+    ("ec_live", "Embodied Connectome, living and embodied (membrane, field, eyes and body)"),
+    ("ec16", "Embodied Connectome before its cells lived (static hops)"),
     ("tf_tokens", "Transformer 225 M, same pieces as the Connectome"),
     ("tf_hours", "Transformer 225 M, same GPU hours as the Connectome"),
     ("SmolLM2-135M", "SmolLM2-135M (open, 2 T pieces)"),
@@ -32,6 +33,10 @@ MODELS = [
 ]
 ABLATION = [("ec0_20m", 0), ("ec1_20m", 1), ("ec4_20m", 4), ("ec16_20m", 16)]
 ABLATION_TF = "tf_20m"
+# What each part of the living mind adds, all at 20 M pieces.
+PARTS = [("ec_live_20m", "living, embodied, field"), ("ec_nofield_20m", "living, embodied, no field"),
+         ("ec_nobody_20m", "living, no body"), ("ec16_20m", "static hops (no membrane)"),
+         ("ncm_tf_20m", "the same mind with standard transformer blocks for the hops")]
 
 
 def load(name):
@@ -60,7 +65,7 @@ def curve(run, key="val_nats"):
 def main():
     meta = json.loads((ROOT / "data" / "corpus" / "meta.json").read_text())
     bytes_per_token = meta["splits"]["val"]["bytes"] / meta["splits"]["val"]["tokens"]
-    summary = {"models": [], "ablation": [], "curves": {}, "people": None}
+    summary = {"models": [], "ablation": [], "parts": [], "lessons": {}, "curves": {}, "people": None}
     for name, label in MODELS:
         res = load(name)
         if res is None:
@@ -82,7 +87,20 @@ def main():
         summary["ablation"].append({"name": name, "density": density, "bits_per_byte": res.get("bits_per_byte"), "groups": group_scores(res),
                                     "training": res.get("training"), "parameters": res.get("parameters"),
                                     "tasks": res.get("tasks")})
-    for run in ["ec16", "tf_hours", "tf_tokens", "ec0_20m", "ec1_20m", "ec4_20m", "ec16_20m", "tf_20m"]:
+    for name, label in PARTS:
+        res = load(name)
+        if res is None:
+            continue
+        summary["parts"].append({"name": name, "label": label, "bits_per_byte": res.get("bits_per_byte"), "groups": group_scores(res),
+                                 "training": res.get("training"), "parameters": res.get("parameters"), "tasks": res.get("tasks")})
+    for run in ["ec_live", "ec_live_20m", "ec_nofield_20m"]:
+        p = RUNS / run / "log.jsonl"
+        if p.exists():
+            rows = [json.loads(line) for line in p.read_text().splitlines() if line.strip()]
+            tests = [r for r in rows if "lesson_test_nats" in r]
+            if tests:
+                summary["lessons"][run] = tests[-1]
+    for run in ["ec_live", "ec_live_20m", "ec_nofield_20m", "ec_nobody_20m", "ncm_tf_20m", "ec16", "tf_hours", "tf_tokens", "ec0_20m", "ec1_20m", "ec4_20m", "ec16_20m", "tf_20m"]:
         c = curve(run)
         if c:
             # held-out nats a piece -> bits a byte (the same pieces for every one of our runs)
@@ -97,6 +115,19 @@ def main():
         lines.append(f"| {m['label']} | {m['parameters']['total'] / 1e6:.0f} M | {t.get('tokens', 0) / 1e6:.0f} M | {t.get('gpu_hours', float('nan')):.1f} | "
                      f"{t.get('energy_kwh', float('nan')):.2f} | {m['bits_per_byte'] or float('nan'):.3f} | "
                      f"{100 * (g['pattern']['accuracy'] or 0):.1f} % | {100 * (g['discrimination']['accuracy'] or 0):.1f} % | {100 * (g['reasoning']['accuracy'] or 0):.1f} % |")
+    if summary["parts"]:
+        lines += ["", "## What each part of the living mind adds (20 M pieces each)", "",
+                  "| Mind | Bits/byte | Pattern | Discrimination | Reasoning | GPU h |", "|---|---|---|---|---|---|"]
+        for m in summary["parts"]:
+            g = m["groups"]
+            t = m["training"] or {}
+            lines.append(f"| {m['label']} | {m['bits_per_byte'] or float('nan'):.3f} | {100 * (g['pattern']['accuracy'] or 0):.1f} % | "
+                         f"{100 * (g['discrimination']['accuracy'] or 0):.1f} % | {100 * (g['reasoning']['accuracy'] or 0):.1f} % | {t.get('gpu_hours', float('nan')):.1f} |")
+    if summary["lessons"]:
+        lines += ["", "## Living in Ragnavoxel (lessons it never saw)", "",
+                  "| Run | Thought nats/piece | Says it right | Muscle effort error | Brain motor error |", "|---|---|---|---|---|"]
+        for run, r in summary["lessons"].items():
+            lines.append(f"| {run} | {r['lesson_test_nats']:.3f} | {100 * r['said_right']:.1f} % | {r['effort_error']:.4f} | {r['motor_error']:.4f} |")
     (RESULTS / "report.md").write_text("\n".join(lines) + "\n")
     print("\n".join(lines))
 

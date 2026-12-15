@@ -39,7 +39,8 @@ import torch.nn.functional as F
 from torch.utils.checkpoint import checkpoint
 
 from .codec import LENGTH, LEVELS, THOUGHT_LEVELS, shrink
-from .connectome import BrainHop, share_threshold
+from .connectome import BrainHop, StaticHop, share_threshold
+from .geometry import brain_field
 from .pattern import MushroomBody, PatternSynapses
 from .plan import BRAIN, INNER
 
@@ -59,6 +60,10 @@ class MindConfig:
     pattern_hops: tuple = (2, 4)     # hops whose columns have a mushroom body (empty: none)
     pattern: PatternSynapses = field(default_factory=PatternSynapses)
     checkpoint: bool = True
+    living: bool = True              # the membrane (ec/biophysics.py); False: the static hops
+    embodied: bool = True            # eyes, body and senses, taught from Ragnavoxel's lessons (ec/body.py)
+    ephaptic: bool = True            # the extracellular field between kinds (ec/geometry.py)
+    field_modes: int = 256
     network: str = "connectome"      # or "transformer": the control (ec/dense.py), columns of `width`
     width: int = 1024
 
@@ -73,6 +78,9 @@ class MindConfig:
         d = dict(d)
         d["pattern"] = PatternSynapses(**d["pattern"])
         d["pattern_hops"] = tuple(d["pattern_hops"])
+        if "living" not in d:
+            # (a mind made before its cells lived: the static hops, no body, no field)
+            d.update(living=False, embodied=False, ephaptic=False)
         return MindConfig(**d)
 
 
@@ -130,6 +138,8 @@ class ConnectomeMind(nn.Module):
         self.config = config
         self.vocab, self.latent, self.codes = vocab, latent, codes
         self.masks = Masks()
+        self.plan_sizes = list(plan.size)
+        self.living = config.network == "connectome" and config.living
         if config.network == "transformer":
             from .dense import DenseHop
             self.kinds = config.width
@@ -139,7 +149,12 @@ class ConnectomeMind(nn.Module):
             mbon = list(range(config.width))
         else:
             self.kinds = plan.size[BRAIN]
-            self.hops = nn.ModuleList(BrainHop(plan, config.rank, config.heads) for _ in range(config.hops))
+            field = brain_field(config.field_modes) if config.ephaptic else None
+            cells = np.array([plan.names[g].neurons for g in plan.of_part[BRAIN]]) if plan.names is not None else None
+            if self.living:
+                self.hops = nn.ModuleList(BrainHop(plan, config.rank, config.heads, field, cells) for _ in range(config.hops))
+            else:
+                self.hops = nn.ModuleList(StaticHop(plan, config.rank, config.heads) for _ in range(config.hops))
             self.bodies = nn.ModuleDict({str(h): MushroomBody(plan, config.pattern, seed=1000 + h) for h in config.pattern_hops})
             inner = plan.kinds_of(BRAIN, [INNER])
             mbon = plan.mushroom_body()["mbon"]
@@ -162,6 +177,10 @@ class ConnectomeMind(nn.Module):
         self.valence = nn.Linear(len(mbon), 1)
         nn.init.normal_(self.enter.weight, std=1.0 / math.sqrt(config.entry))
         nn.init.normal_(self.tell.weight, std=0.5 / math.sqrt(config.entry))
+        self.body = None
+        if self.living and config.embodied:
+            from .body import Embodiment
+            self.body = Embodiment(plan, config, config.entry, self.kinds)
 
     # --- first states ---
 
@@ -192,6 +211,9 @@ class ConnectomeMind(nn.Module):
         return self._columns(entering, which)
 
     def final(self, x):
+        if self.living:
+            # The columns' firing at the last step.
+            return self.hops[-1].rates(x)
         norm = x * torch.rsqrt(x.float().pow(2).mean(-1, keepdim=True) + 1e-6).to(x.dtype)
         return F.gelu(norm * self.final_gain + self.final_bias)
 
@@ -227,6 +249,10 @@ class ConnectomeMind(nn.Module):
         # (as tensors: a compiled hop serves every person's synapse set without being made again)
         threshold = torch.tensor(share_threshold(language), device=x_grp.device)
         state = {"held": torch.tensor(float(held), device=x_grp.device)}
+        if self.living:
+            # The words' and thoughts' input currents drive the columns from rest.
+            state.update(drive_mem=x_mem, drive_grp=x_grp, noisy=self.training)
+            x_mem, x_grp = torch.zeros_like(x_mem), torch.zeros_like(x_grp)
         for h, hop in enumerate(self.hops):
             if self.config.checkpoint and self.training:
                 x_mem, x_grp = checkpoint(hop, x_mem, x_grp, masks, threshold, self._body(h), state, use_reentrant=False)
@@ -242,9 +268,13 @@ class ConnectomeMind(nn.Module):
         x = self.memory_start(memory)
         masks = self.masks.get(x.device, memory.shape[1], [memory.shape[1]])
         threshold = share_threshold(language)
+        state = {"held": held}
+        if self.living:
+            state.update(drive_mem=x, noisy=False)
+            x = torch.zeros_like(x)
         kept = []
         for h, hop in enumerate(self.hops):
-            x, r = hop.memory_only(x, masks, threshold, self._body(h), {"held": held})
+            x, r = hop.memory_only(x, masks, threshold, self._body(h), state)
             kept.append(r)
         return kept
 
@@ -259,6 +289,10 @@ class ConnectomeMind(nn.Module):
         masks = self.masks.get(x.device, memories, [memories], levels)
         threshold = share_threshold(language)
         state = {"held": held, "loosen": loosen, "generator": generator, "record": record}
+        if self.living:
+            # (imagining, the channels' noise is in the membrane as in life; scoring, its mean path)
+            state.update(drive_grp=x, noisy=generator is not None)
+            x = torch.zeros_like(x)
         for h, hop in enumerate(self.hops):
             _, x = hop(None, x, masks, threshold, self._body(h), state, r_mem=kept[h])
         out, valence = self.outputs(self.final(x), list(levels))

@@ -21,6 +21,7 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 from . import kernels
+from .biophysics import Membrane
 from .plan import BRAIN, EXCITES, QUIETS, TUNES
 
 
@@ -65,24 +66,30 @@ class Synapses(nn.Module):
     """The plan's connections inside the brain: a sparse matrix whose entries' signs are fixed by
     the sending kinds' transmitters (`tunes`: only the amines' connections, from them alone)."""
 
-    def __init__(self, plan, tunes):
+    def __init__(self, plan, tunes, source=BRAIN, target=BRAIN, senders=None):
+        """The connections from `source`'s kinds to `target`'s (the brain's own by default);
+        `senders`: the sending kinds (places in the source part) whose rates are given, when not
+        all of them are (the amines for tuning, the projection cells between parts)."""
         super().__init__()
-        src, dst, syn = plan.edges(BRAIN, BRAIN, tunes)
+        src, dst, syn = plan.edges(source, target, tunes)
         cols = plan.local[src]
         self.senders = None
-        n_src = plan.size[BRAIN]
-        if tunes:
+        n_src = plan.size[source]
+        if tunes and senders is None:
             senders = np.unique(cols)
-            renumber = np.full(plan.size[BRAIN], -1, np.int64)
+        if senders is not None:
+            senders = np.asarray(senders, dtype=np.int64)
+            renumber = np.full(plan.size[source], -1, np.int64)
             renumber[senders] = np.arange(len(senders))
-            cols = renumber[cols]
+            keep = renumber[cols] >= 0
+            src, dst, syn, cols = src[keep], dst[keep], syn[keep], renumber[cols[keep]]
             n_src = len(senders)
             self.register_buffer("sender_index", torch.tensor(senders, dtype=torch.long))
             self.senders = len(senders)
         rows = plan.local[dst]
         order = np.lexsort((cols, rows))
         rows, cols, src, dst, syn = rows[order], cols[order], src[order], dst[order], syn[order]
-        self.shape = (plan.size[BRAIN], n_src)
+        self.shape = (plan.size[target], n_src)
         self.register_buffer("index", torch.tensor(np.stack([rows, cols]), dtype=torch.long))
         effect = plan.effect[src]
         sign = np.where(effect == EXCITES, 1.0, np.where(effect == QUIETS, -1.0, 0.0))
@@ -120,16 +127,29 @@ class Synapses(nn.Module):
         """How many connections a person of that threshold thinks through."""
         return self.connections if threshold >= 256 else int((self.rank < threshold).sum())
 
-    def forward(self, rates, threshold=256):
-        b, t, n = rates.shape
-        if self.senders is not None:
+    def _through(self, rates, values):
+        lead = rates.shape[:-1]
+        n = rates.shape[-1]
+        if self.senders is not None and n != self.senders:
             rates = rates[..., self.sender_index]
             n = self.senders
-        flat = rates.reshape(b * t, n)
+        flat = rates.reshape(-1, n)
         if self.dense or not flat.is_cuda:
-            return _Hop.apply(flat, self.values(threshold), self.index, self.shape).reshape(b, t, self.shape[0])
-        out = kernels.synapses(flat, self.values(threshold), self.rowptr, self.cols, self.t_rowptr, self.t_cols, self.t_order, self.rows, self.shape[0])
-        return out.reshape(b, t, self.shape[0])
+            out = _Hop.apply(flat, values, self.index, self.shape)
+        else:
+            out = kernels.synapses(flat, values, self.rowptr, self.cols, self.t_rowptr, self.t_cols, self.t_order, self.rows, self.shape[0])
+        return out.reshape(*lead, self.shape[0])
+
+    def forward(self, rates, threshold=256):
+        """The signed sum (the tuning's gain, or a drive): rates [..., sources] -> [..., targets]."""
+        return self._through(rates, self.values(threshold))
+
+    def conductances(self, rates, threshold=256):
+        """The synaptic conductances the rates open: the excitatory connections' and the quieting
+        ones' apart (a kind of unknown transmitter counts with whichever its strength's sign says).
+        rates [..., sources] -> (g_excite, g_quiet) [..., targets], both >= 0."""
+        v = self.values(threshold)
+        return self._through(rates, F.relu(v)), self._through(rates, F.relu(-v))
 
 
 def share_threshold(share):
@@ -200,7 +220,103 @@ class Looking(nn.Module):
 
 
 class BrainHop(nn.Module):
-    """One synaptic hop of the brain's columns."""
+    """One step of the brain's columns: the membrane physics (ec/biophysics.py) driven through
+    the plan's synapses.
+
+    A column's state is its kinds' membrane potentials. Each hop the kinds fire by their
+    potentials; the columns gather one another's firing (Looking); the firing near a column opens
+    its synapses' conductances, excitatory and quieting, their gain turned by the amines; the
+    weak connections' path, the mushroom body (when the hop has one) and the column's input
+    current (state["drive_mem"], state["drive_grp"]: what the words, thoughts and senses put in)
+    are currents; and the membrane is integrated over the step with the field of its neighbours'
+    currents."""
+
+    def __init__(self, plan, rank=192, heads=4, field=None, cells=None, part=BRAIN):
+        super().__init__()
+        n = plan.size[part]
+        self.part = part
+        self.within = Synapses(plan, False, part, part)
+        self.tuning = Synapses(plan, True, part, part)
+        self.look = Looking(n, heads=heads)
+        self.squeeze = nn.Linear(n, rank, bias=False)
+        self.spread = nn.Linear(rank, n, bias=False)
+        nn.init.normal_(self.squeeze.weight, std=1.0 / math.sqrt(n))
+        nn.init.zeros_(self.spread.weight)
+        if cells is None:
+            cells = np.ones(n)
+        self.membrane = Membrane(n, cells, field)
+
+    def rates(self, v):
+        return self.membrane.rates(v)
+
+    def currents(self, near, threshold, pattern, pattern_state):
+        """What the gathered firing does to a column: its synaptic conductances (excitatory,
+        quieting; the amines' gain on both) and the currents of the weak connections and the
+        mushroom body."""
+        g_excite, g_quiet = self.within.conductances(near, threshold)
+        gain = 1.0 + torch.tanh(self.tuning(near))
+        current = self.spread(F.gelu(self.squeeze(near)))
+        if pattern is not None:
+            current = current + pattern(near, pattern_state)
+        return g_excite * gain, g_quiet * gain, current
+
+    def integrate(self, v, near, drive, threshold, pattern, pattern_state, extra=None):
+        """`extra`: conductances (excitatory, quieting) from other parts' columns (the senses'
+        projection cells into the brain), or None."""
+        g_excite, g_quiet, current = self.currents(near, threshold, pattern, pattern_state)
+        if extra is not None:
+            g_excite = g_excite + extra[0]
+            g_quiet = g_quiet + extra[1]
+        noisy = bool(pattern_state.get("noisy", False)) if pattern_state else False
+        gen = pattern_state.get("generator") if pattern_state else None
+        return self.membrane.step(v, g_excite, g_quiet, current + drive, noisy, gen)
+
+    def forward(self, x_mem, x_grp, masks, threshold=256, pattern=None, pattern_state=None, r_mem=None):
+        """x_mem [B, R, N] membrane potentials (None: the memory was worked before and `r_mem`
+        are its rates at this hop), x_grp [B, T, G, N] -> the next potentials of both (x_mem None
+        when not given). The columns' input currents are pattern_state["drive_mem"] and
+        ["drive_grp"]."""
+        b, t, g, n = x_grp.shape
+        live = x_mem is not None
+        if live:
+            r_mem = self.rates(x_mem)
+        r_grp = self.rates(x_grp)
+        look_mem, look_grp = self.look(r_mem, r_grp, masks, look_memory=live)
+        near_grp = (r_grp + look_grp).reshape(b, t * g, n)
+        drive_grp = pattern_state["drive_grp"].reshape(b, t * g, n)
+        extra = pattern_state.get("extra_grp")
+        if extra is not None:
+            extra = tuple(e.reshape(b, t * g, n) for e in extra)
+        if live and x_mem.shape[1]:
+            r = x_mem.shape[1]
+            near = torch.cat([r_mem + look_mem, near_grp], 1)
+            v = torch.cat([x_mem, x_grp.reshape(b, t * g, n)], 1)
+            drive = torch.cat([pattern_state["drive_mem"], drive_grp], 1)
+            if extra is not None:
+                zero = x_mem.new_zeros(x_mem.shape)
+                extra = tuple(torch.cat([zero, e.to(zero.dtype)], 1) for e in extra)
+            v = self.integrate(v, near, drive, threshold, pattern, pattern_state, extra)
+            return v[:, :r], v[:, r:].reshape(b, t, g, n)
+        v = self.integrate(x_grp.reshape(b, t * g, n), near_grp, drive_grp, threshold, pattern, pattern_state, extra)
+        return x_mem, v.reshape(b, t, g, n)
+
+    def memory_only(self, x_mem, masks, threshold=256, pattern=None, pattern_state=None):
+        """The hop for the memory columns alone (they never look at the groups). -> the next
+        potentials, and the rates the groups read at this hop."""
+        r_mem = self.rates(x_mem)
+        q = self.look._split(self.look.ask, r_mem)
+        k = self.look._split(self.look.answer, r_mem)
+        a = torch.softmax(q @ k.transpose(-1, -2) * (1.0 / math.sqrt(self.look.width)) + masks["mm"], dim=-1)
+        share = self.look.share.to(r_mem.dtype)
+        gathered = sum((a[:, h] @ r_mem) * share[h] for h in range(self.look.heads))
+        v = self.integrate(x_mem, r_mem + gathered, pattern_state["drive_mem"], threshold, pattern, pattern_state)
+        return v, r_mem
+
+
+class StaticHop(nn.Module):
+    """One synaptic hop of the brain's columns without the membrane: rates a normalised GELU of a
+    residual state (the Embodied Connectome before its cells were made to live; kept for the
+    ablation and for the runs made with it)."""
 
     def __init__(self, plan, rank=192, heads=4):
         super().__init__()

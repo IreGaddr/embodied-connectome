@@ -15,6 +15,7 @@ import argparse
 import os
 os.environ.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")
 import json
+from pathlib import Path
 import math
 import time
 
@@ -31,6 +32,7 @@ from .run import ROOT, RUNS, Batches, Cost, Log, PowerMeter, Schedule, fixed_win
 from .teach import Teacher, load_codec
 
 PLAN = ROOT / "data" / "plan" / "plan.rvmp"
+LESSONS = Path.home() / "code" / "games" / "lostvale" / "external" / "mind-work"
 CONNECTOME = ROOT / "data" / "plan" / "fly_connectome.rvcn"
 
 
@@ -109,6 +111,14 @@ def main():
     ap.add_argument("--rate", type=float, default=3e-4)
     ap.add_argument("--checkpoint", action="store_true", help="recompute each hop in the backward pass (less memory, slower)")
     ap.add_argument("--val-every", type=int, default=250)
+    ap.add_argument("--lessons", default=",".join(str(LESSONS / f"lessons_{i}.rvml") for i in range(5)),
+                    help="Ragnavoxel lessons (rvmind lessons) the body is taught from, comma separated")
+    ap.add_argument("--lesson-test", default=str(LESSONS / "lessons_test.rvml"))
+    ap.add_argument("--lesson-share", type=float, default=0.25, help="lesson batches a step, per stretch batch")
+    ap.add_argument("--lesson-batch", type=int, default=8)
+    ap.add_argument("--static", action="store_true", help="the hops without the membrane (the mind before its cells lived)")
+    ap.add_argument("--no-body", action="store_true", help="the brain alone (no eyes, body or senses)")
+    ap.add_argument("--no-field", action="store_true", help="no extracellular field between kinds")
     a = ap.parse_args()
 
     free, pids = gpu_free()
@@ -132,7 +142,7 @@ def main():
         if a.network == "transformer":
             hops = ()
         config = MindConfig(pattern_hops=hops, pattern=PatternSynapses(density=max(a.density, 1.0), claws=a.claws, winners=a.winners), checkpoint=a.checkpoint,
-                            network=a.network, width=a.width, hops=a.hops, heads=a.heads)
+                            network=a.network, width=a.width, hops=a.hops, heads=a.heads, living=not a.static, embodied=not a.no_body and not a.static, ephaptic=not a.no_field and not a.static)
         settings = vars(a)
     config.checkpoint = a.checkpoint
     torch.manual_seed(1)
@@ -156,6 +166,24 @@ def main():
         cost = Cost(state["cost"])
     targets_per_step = settings["micro"] * settings["accumulate"] * (config.thoughts - 1) * LENGTH
     log = Log(out / "log.jsonl")
+    living = mind.body is not None
+    if living:
+        from .bench.score import OurTokens
+        from .body import LessonDraw, lesson_loss, lesson_test
+        from .lessons import LessonTeacher, Lessons
+        lesson_teacher = LessonTeacher(codec, OurTokens())
+        draws = LessonDraw([f for f in settings.get("lessons", a.lessons).split(",") if f], np.random.default_rng(41), batch=settings.get("lesson_batch", a.lesson_batch))
+        tested = Lessons(settings.get("lesson_test", a.lesson_test))
+        lesson_rounds = int(round(settings.get("lesson_share", a.lesson_share) * settings["accumulate"]))
+        if state and "lesson_rng" in state:
+            draws.rng.bit_generator.state = state["lesson_rng"]
+
+    def lesson_step(backward=True):
+        lessons, picks, slot, thinking, share = draws.draw()
+        loss, stats = lesson_loss(mind, lesson_teacher, lessons, picks, slot, thinking, share)
+        if backward:
+            (loss / settings["accumulate"]).backward()
+        return stats
 
     def micro_step(tokens, lang, held, backward=True):
         lesson = teacher.lesson(tokens)
@@ -180,10 +208,21 @@ def main():
         mind.zero_grad(set_to_none=True)
         torch.cuda.empty_cache()
         flops_per_step = flops_one * settings["micro"] * settings["accumulate"]
+        if living:
+            draws.thinking, keep = 0.5, draws.thinking
+            flops_lesson = measure_flops(lambda: lesson_step())
+            draws.thinking = keep
+            mind.zero_grad(set_to_none=True)
+            torch.cuda.empty_cache()
+            flops_per_step += flops_lesson * lesson_rounds
     else:
         flops_per_step = state["flops_per_step"]
     for h in mind.hops:
         h.compile()
+    if living:
+        for h in mind.body.hops:
+            h.eye.compile()
+            h.body.compile()
 
     total_tokens = settings.get("total_tokens") or settings["tokens"]
     if not total_tokens:
@@ -192,6 +231,8 @@ def main():
         for i in range(4):
             for _ in range(settings["accumulate"]):
                 micro_step(batches.take(settings["micro"]), 1.0, 1.0)
+            for _ in range(lesson_rounds if living else 0):
+                lesson_step()
             mind.zero_grad(set_to_none=True)
             if i == 0:
                 torch.cuda.synchronize()
@@ -217,7 +258,7 @@ def main():
 
     def checkpoint_now(path=None):
         save(path or ck, model=mind.state_dict(), opt=opt.state_dict(), batches=batches.state(), rng=rng.bit_generator.state, cost=cost.state(),
-             config=config.to_dict(), settings=settings, flops_per_step=flops_per_step)
+             config=config.to_dict(), settings=settings, flops_per_step=flops_per_step, **({"lesson_rng": draws.rng.bit_generator.state} if living else {}))
 
     while cost.steps < total_steps:
         if a.stop_after and time.time() - began > a.stop_after * 60:
@@ -229,6 +270,10 @@ def main():
         for _ in range(settings["accumulate"]):
             nats, rat, right, _, _ = micro_step(batches.take(settings["micro"]), lang, held)
             sums += np.array([nats.item(), rat.item(), right.item()])
+        lessons_now = {}
+        for _ in range(lesson_rounds if living else 0):
+            for k, v in lesson_step().items():
+                lessons_now.setdefault(k, []).append(v)
         torch.nn.utils.clip_grad_norm_(mind.parameters(), 1.0)
         opt.step()
         opt.zero_grad(set_to_none=True)
@@ -244,11 +289,12 @@ def main():
         if cost.steps % 10 == 0:
             log.write(step=cost.steps, nats=sums[0], bits_per_byte=sums[0] / math.log(2) * data.meta()["splits"]["train"]["tokens"] / data.meta()["splits"]["train"]["bytes"],
                       rationale=sums[1], rationale_right=sums[2], language=lang, held=held, lr=sched(cost.steps),
+                      **{k: (np.mean(v, 0).tolist() if isinstance(v[0], list) else float(np.mean(v))) for k, v in lessons_now.items()},
                       gpu_peak_gb=round(torch.cuda.max_memory_allocated() / 2**30, 2), gpu_reserved_gb=round(torch.cuda.memory_reserved() / 2**30, 2), **cost.summary())
             torch.cuda.reset_peak_memory_stats()
         if cost.steps % settings["val_every"] == 0 or cost.steps == total_steps:
             v, lv = validate(mind, teacher, windows, settings["micro"])
-            log.write(step=cost.steps, val_nats=v, val_levels=lv, **cost.summary())
+            log.write(step=cost.steps, val_nats=v, val_levels=lv, **(lesson_test(mind, lesson_teacher, tested) if living else {}), **cost.summary())
         if cost.steps in snapshots:
             checkpoint_now(out / f"snap_{cost.steps}.pt")
         if now - last_save > 20 * 60:

@@ -95,3 +95,128 @@ def test_language_share_drops_connections(plan):
     syn = mind.hops[0].within
     assert syn.held(128) < syn.held(256)
     assert syn.held(256) == syn.connections
+
+
+# --- the living cells ---
+
+def test_membrane_exact_step_and_bounds():
+    """Exponential Euler is exact for held conductances (against a fine forward Euler), and with
+    no other current the potential stays between the quieting and excitatory reversals."""
+    from ec.biophysics import E_EXCITE, E_QUIET, Membrane
+    torch.manual_seed(0)
+    n = 64
+    m = Membrane(n, np.full(n, 10.0)).double()
+    v = torch.rand(3, n, dtype=torch.float64) * 1.2 - 0.15
+    ge, gi = torch.rand(3, n, dtype=torch.float64) * 3, torch.rand(3, n, dtype=torch.float64) * 3
+    current = torch.randn(3, n, dtype=torch.float64) * 0.2
+    exact = m.step(v, ge, gi, current)
+    leak = torch.nn.functional.softplus(m.leak_raw)
+    step = torch.nn.functional.softplus(m.step_raw)
+    fine = v.clone()
+    k = 20000
+    for _ in range(k):
+        fine = fine + (step / k) * (leak * -fine + ge * (E_EXCITE - fine) + gi * (E_QUIET - fine) + current)
+    assert torch.allclose(exact, fine, atol=1e-4)
+    big = m.step(torch.full((2, n), 0.5, dtype=torch.float64), torch.full((2, n), 50.0, dtype=torch.float64), torch.full((2, n), 50.0, dtype=torch.float64), torch.zeros(2, n, dtype=torch.float64))
+    assert (big <= E_EXCITE).all() and (big >= E_QUIET).all()
+
+
+def test_membrane_noise_shrinks_with_cells():
+    from ec.biophysics import Membrane
+    torch.manual_seed(0)
+    few, many = Membrane(1, [1.0]), Membrane(1, [10000.0])
+    z = torch.zeros(20000, 1)
+    g = torch.zeros(20000, 1)
+    spread_few = (few.step(z, g, g, g, noisy=True) - few.step(z, g, g, g)).std()
+    spread_many = (many.step(z, g, g, g, noisy=True) - many.step(z, g, g, g)).std()
+    assert 80 < float(spread_few / spread_many) < 120
+
+
+def test_conductances_split_by_sign(plan):
+    from ec.connectome import Synapses
+    syn = Synapses(plan, False)
+    with torch.no_grad():
+        syn.raw.normal_()
+    rates = torch.rand(2, plan.size[BRAIN])
+    e, i = syn.conductances(rates)
+    assert (e >= 0).all() and (i >= 0).all()
+    assert torch.allclose(e - i, syn(rates), atol=1e-4)
+
+
+@cuda
+def test_living_think_matches_forward(plan):
+    """The living mind, a level at a time with the memory kept, gives what it gives taught all at
+    once (no noise when scoring)."""
+    torch.manual_seed(0)
+    codec = Codec(16384).cuda().eval()
+    cfg = MindConfig(thoughts=4, hops=2, pattern_hops=(1,), pattern=PatternSynapses(density=0.5), checkpoint=False, embodied=False, ephaptic=GEOMETRY.exists())
+    mind = ConnectomeMind(plan, 16384, codec.latent, codec.codes, cfg).cuda().eval()
+    assert mind.living
+    b = 1
+    tokens = torch.randint(1, 16384, (b, 4, LENGTH), device="cuda")
+    ids, total = codec.codes_of(tokens.view(-1, LENGTH))
+    ids = [i.view(b, 4, -1) for i in ids]
+    total = total.view(b, 4, LENGTH, -1)
+    running = codec.running([i[:, 1:].reshape(b * 3, -1) for i in ids])
+    so_far = [r.view(b, 3, LENGTH, -1) for r in running]
+    when = torch.arange(1, 4, device="cuda")
+    with torch.no_grad():
+        outs, val = mind(total[:, :3], tokens[:, :3], so_far, when)
+        kept = mind.remember(total[:, :3])
+        for level in range(len(THOUGHT_LEVELS)):
+            o, v = mind.think(kept, tokens[:, 2], [so_far[level][:, 2]], [level])
+            assert torch.allclose(o[0], outs[level][:, 2], atol=2e-2, rtol=2e-2), level
+        assert torch.allclose(v, val[:, 2], atol=2e-2)
+
+
+def test_old_minds_load_static():
+    old = {k: v for k, v in MindConfig().to_dict().items() if k not in ("living", "embodied", "ephaptic")}
+    assert MindConfig.from_dict(MindConfig().to_dict()).living
+    back = MindConfig.from_dict(old)
+    assert not back.living and not back.embodied and not back.ephaptic
+
+
+GEOMETRY = ROOT / "data" / "plan" / "geometry.npz"
+LESSONS_TEST = Path.home() / "code/games/lostvale/external/mind-work/lessons_test.rvml"
+
+
+def test_lessons_read():
+    from ec import lessons as L
+    s = L.Lessons(LESSONS_TEST)
+    assert s.lessons == 300 and s.beats == 7
+    x = s.senses([(0, 1), (299, 6)])
+    assert x.shape == (2, L.SENSE_NUMBERS) and np.abs(x).max() <= 1.0
+    m = s.motor([(0, 1)], 3)
+    assert m.shape == (1, L.MOTOR_NUMBERS)
+    parts = L.split_senses(x)
+    assert parts["eye"].shape == (2, 2, L.RINGS, L.EYE_INPUTS) and parts["inner"].shape == (2, L.INNER_INPUTS)
+    assert any(t for t in s.thought[0])
+
+
+@cuda
+def test_embodied_lesson_learns_through_every_part(plan):
+    """A beat of a life through eyes, body and brain: every output is the right shape and the
+    loss reaches the eyes', the body's and the brain's synapses."""
+    from ec.bench.score import OurTokens
+    from ec.body import lesson_loss
+    from ec.lessons import LessonTeacher, Lessons
+    from ec.teach import load_codec
+    torch.manual_seed(0)
+    codec = load_codec(ROOT / "runs" / "codec" / "codec.pt")
+    cfg = MindConfig(thoughts=5, hops=2, pattern_hops=(1,), pattern=PatternSynapses(density=0.5), checkpoint=False, ephaptic=GEOMETRY.exists())
+    mind = ConnectomeMind(plan, codec.vocab, codec.latent, codec.codes, cfg).cuda().train()
+    teacher = LessonTeacher(codec, OurTokens())
+    s = Lessons(LESSONS_TEST)
+    for thinking, slot in ((True, 0), (False, 3)):
+        mind.zero_grad(set_to_none=True)
+        loss, stats = lesson_loss(mind, teacher, s, [(0, 2), (5, 3)], slot, thinking, 0.8)
+        assert torch.isfinite(loss)
+        loss.backward()
+        hop = mind.body.hops[0]
+        assert mind.hops[0].within.raw.grad is not None and mind.hops[0].within.raw.grad.abs().sum() > 0
+        assert hop.eye.within.raw.grad is not None and hop.eye.within.raw.grad.abs().sum() > 0
+        assert hop.body.within.raw.grad is not None and hop.body.within.raw.grad.abs().sum() > 0
+        if thinking:
+            assert "lesson_nats" in stats and stats["lesson_nats"] > 0
+        else:
+            assert mind.body.to_effort.weight.grad.abs().sum() > 0
