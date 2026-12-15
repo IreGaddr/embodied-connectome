@@ -48,6 +48,63 @@ E_QUIET = -10.0 / 65.0         # -75 mV
 SINGLE_CELL_NOISE = 1.0 / 65.0  # 1 mV
 
 
+class _Step(torch.autograd.Function):
+    """The exact step of the membrane, its four inputs the only tensors kept for the backward
+    pass (the rest, cheap, is worked again there):
+
+        g_e, g_i = relu(g_excite), relu(g_quiet);  total = leak + g_e + g_i
+        settle = (g_e E_e + g_i E_i + current) / total;  d = exp(-k total)
+        v' = settle + (v - settle) d"""
+
+    @staticmethod
+    def forward(ctx, v, g_excite, g_quiet, current, leak, k):
+        g_e, g_i = F.relu(g_excite), F.relu(g_quiet)
+        total = leak + g_e + g_i
+        settle = (g_e * E_EXCITE + g_i * E_QUIET + current) / total
+        d = torch.exp(-k * total)
+        ctx.save_for_backward(v, g_excite, g_quiet, current, leak, k)
+        return settle + (v - settle) * d
+
+    @staticmethod
+    def backward(ctx, grad):
+        v, g_excite, g_quiet, current, leak, k = ctx.saved_tensors
+        g_e, g_i = F.relu(g_excite), F.relu(g_quiet)
+        total = leak + g_e + g_i
+        settle = (g_e * E_EXCITE + g_i * E_QUIET + current) / total
+        d = torch.exp(-k * total)
+        through_settle = grad * (1.0 - d) / total
+        gap = grad * (v - settle) * d
+        through_total = -gap * k
+        grad_v = grad * d
+        grad_current = through_settle
+        grad_e = (through_settle * (E_EXCITE - settle) + through_total) * (g_excite > 0)
+        grad_i = (through_settle * (E_QUIET - settle) + through_total) * (g_quiet > 0)
+        lead = tuple(range(grad.dim() - 1))
+        grad_leak = (through_total - through_settle * settle).sum(lead) if ctx.needs_input_grad[4] else None
+        grad_k = (-gap * total).sum(lead) if ctx.needs_input_grad[5] else None
+        return grad_v, grad_e, grad_i, grad_current, grad_leak, grad_k
+
+
+class _Current(torch.autograd.Function):
+    """The membrane's current at a potential: -leak v + g_e (E_e - v) + g_i (E_i - v) + current
+    (g_e, g_i the conductances made non-negative), keeping only its inputs."""
+
+    @staticmethod
+    def forward(ctx, v, g_excite, g_quiet, current, leak):
+        ctx.save_for_backward(v, g_excite, g_quiet, leak)
+        return -leak * v + F.relu(g_excite) * (E_EXCITE - v) + F.relu(g_quiet) * (E_QUIET - v) + current
+
+    @staticmethod
+    def backward(ctx, grad):
+        v, g_excite, g_quiet, leak = ctx.saved_tensors
+        g_e, g_i = F.relu(g_excite), F.relu(g_quiet)
+        grad_v = -grad * (leak + g_e + g_i)
+        grad_e = grad * (E_EXCITE - v) * (g_excite > 0)
+        grad_i = grad * (E_QUIET - v) * (g_quiet > 0)
+        grad_leak = (-grad * v).sum(tuple(range(grad.dim() - 1))) if ctx.needs_input_grad[4] else None
+        return grad_v, grad_e, grad_i, grad, grad_leak
+
+
 def _inverse_softplus(y):
     return math.log(math.expm1(y))
 
@@ -92,15 +149,10 @@ class Membrane(nn.Module):
         next v. The field of the kinds' membrane currents at the step's start is added."""
         dt = v.dtype
         leak = F.softplus(self.leak_raw).to(dt)
-        g_excite = F.relu(g_excite)
-        g_quiet = F.relu(g_quiet)
         if self.field_u is not None:
-            membrane_current = leak * (-v) + g_excite * (E_EXCITE - v) + g_quiet * (E_QUIET - v) + current
+            membrane_current = _Current.apply(v, g_excite, g_quiet, current, leak)
             current = current + self.field(membrane_current)
-        total = leak + g_excite + g_quiet
-        settle = (g_excite * E_EXCITE + g_quiet * E_QUIET + current) / total
-        decay = torch.exp(-F.softplus(self.step_raw).to(dt) * total)
-        v = settle + (v - settle) * decay
+        v = _Step.apply(v, g_excite, g_quiet, current, leak, F.softplus(self.step_raw).to(dt))
         if noisy:
             sigma = F.softplus(self.noise_raw).to(dt) / self.cells_root.to(dt) * torch.sqrt(F.softplus(self.step_raw).to(dt))
             if generator is None:

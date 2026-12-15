@@ -32,6 +32,7 @@ import numpy as np
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
+from torch.utils.checkpoint import checkpoint
 
 from . import lessons as L
 from .biophysics import Membrane
@@ -324,23 +325,37 @@ def lesson_forward(mind, batch, slot, thinking, language=1.0, held=1.0, generato
     state = {"held": torch.tensor(float(held), device=dev), "drive_mem": d_mem, "drive_grp": d_grp, "noisy": noisy, "generator": generator}
     v_eye, v_body = torch.zeros_like(d_eye), torch.zeros_like(d_body)
     v_mem, v_grp = torch.zeros_like(d_mem), torch.zeros_like(d_grp)
-    for h, (hop, ehop) in enumerate(zip(mind.hops, body.hops)):
+    parts = masks["parts"]
+    allowed = {(EYE, q): parts[(EYE, q)] for q in range(3)}
+    allowed.update({(BODY, q): parts[(BODY, q)] for q in range(3)})
+    allowed.update({(BRAIN, q): masks["brain_rows"][(BRAIN, q)] for q in (EYE, BODY)})
+
+    def one_hop(h, v_eye, v_body, v_mem, v_grp):
+        """A step of every part: the eyes', the body's and the brain's columns, and the fibres
+        between them."""
+        hop, ehop = mind.hops[h], body.hops[h]
         r_eye, r_body = ehop.eye.rates(v_eye), ehop.body.rates(v_body)
         r_brain = torch.cat([hop.rates(v_mem), hop.rates(v_grp).reshape(b, LESSON_GROUP, n_brain)], 1)
         rates = {EYE: r_eye, BRAIN: r_brain, BODY: r_body}
-        parts = masks["parts"]
-        allowed = {(EYE, q): parts[(EYE, q)] for q in range(3)}
-        allowed.update({(BODY, q): parts[(BODY, q)] for q in range(3)})
-        allowed.update({(BRAIN, q): masks["brain_rows"][(BRAIN, q)] for q in (EYE, BODY)})
         extra_eye = ehop.gathered(EYE, r_eye, rates, allowed)
         extra_body = ehop.gathered(BODY, r_body, rates, allowed)
         extra_brain = ehop.gathered(BRAIN, r_brain[:, LESSON_MEMORY:], rates, allowed)
         new_eye = ehop.eye.step(v_eye, r_eye, parts[(EYE, EYE)], d_eye, extra_eye, noisy, generator)
         new_body = ehop.body.step(v_body, r_body, parts[(BODY, BODY)], d_body, extra_body, noisy, generator)
+        hop_state = dict(state)
         if extra_brain is not None:
-            state["extra_grp"] = tuple(e.reshape(b, 1, LESSON_GROUP, n_brain) for e in extra_brain)
-        v_mem, v_grp = hop(v_mem, v_grp, masks["brain"], threshold, mind._body(h), state)
-        v_eye, v_body = new_eye, new_body
+            hop_state["extra_grp"] = tuple(e.reshape(b, 1, LESSON_GROUP, n_brain) for e in extra_brain)
+        v_mem, v_grp = hop(v_mem, v_grp, masks["brain"], threshold, mind._body(h), hop_state)
+        return new_eye, new_body, v_mem, v_grp
+
+    again = mind.training and torch.is_grad_enabled()
+    for h in range(len(mind.hops)):
+        if again:
+            # (each hop worked again in the backward pass, its channel noise the same: what one
+            # beat of a life keeps for learning is its potentials between hops)
+            v_eye, v_body, v_mem, v_grp = checkpoint(one_hop, h, v_eye, v_body, v_mem, v_grp, use_reentrant=False)
+        else:
+            v_eye, v_body, v_mem, v_grp = one_hop(h, v_eye, v_body, v_mem, v_grp)
     r_grp = mind.final(v_grp)                                                       # [B, 1, 92, N]
     outs, valence = mind.outputs(r_grp[:, :, SENSE_COLUMNS:], list(range(len(THOUGHT_LEVELS))))
     r_body = body.hops[-1].body.rates(v_body)

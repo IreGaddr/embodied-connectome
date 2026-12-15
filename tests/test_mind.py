@@ -254,3 +254,20 @@ def test_spoken_pieces_see_only_those_before(plan):
     assert torch.allclose(a[p][:, :, :11], b[p][:, :, :11], atol=1e-4)
     assert not torch.allclose(a[p][:, :, 11:], b[p][:, :, 11:], atol=1e-4)
     assert torch.allclose(a[p], c[p], atol=1e-4)
+
+
+def test_membrane_step_gradients():
+    """The fused membrane step and current give the gradients autograd gives the plain formula."""
+    from ec.biophysics import E_EXCITE, E_QUIET, _Current, _Step
+    torch.manual_seed(0)
+    shape = (3, 5, 16)
+    v, ge, gi, cur = (torch.randn(shape, dtype=torch.float64, requires_grad=True) for _ in range(4))
+    leak = (torch.rand(16, dtype=torch.float64) + 0.5).requires_grad_()
+    k = (torch.rand(16, dtype=torch.float64) + 0.2).requires_grad_()
+    assert torch.autograd.gradcheck(_Step.apply, (v, ge, gi, cur, leak, k))
+    assert torch.autograd.gradcheck(_Current.apply, (v, ge, gi, cur, leak))
+    e, i = torch.relu(ge), torch.relu(gi)
+    total = leak + e + i
+    settle = (e * E_EXCITE + i * E_QUIET + cur) / total
+    plain = settle + (v - settle) * torch.exp(-k * total)
+    assert torch.allclose(plain, _Step.apply(v, ge, gi, cur, leak, k))

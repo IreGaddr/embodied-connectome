@@ -47,7 +47,7 @@ gen() {
 }
 step lessons gen
 LESSONS=$(ls data/lessons/life_[0-9]*.rvml | tr '\n' ',' | sed 's/,$//'),$(ls $HOME/code/games/lostvale/external/mind-work/lessons_[0-9].rvml | tr '\n' ',' | sed 's/,$//')
-LIVE="--density 16 --hops 6 --heads 4 --lessons $LESSONS --lesson-test data/lessons/life_test.rvml"
+LIVE="--density 16 --hops 6 --heads 4 --checkpoint --lessons $LESSONS --lesson-test data/lessons/life_test.rvml"
 
 # 5. the living, embodied mind: the hours EC-16 had (14.66 GPU-h), the transformer at those hours
 train ec_live $PY -m ec.train_mind --name ec_live $LIVE --hours 14.66 --snapshots 2604
