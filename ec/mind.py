@@ -59,6 +59,8 @@ class MindConfig:
     pattern_hops: tuple = (2, 4)     # hops whose columns have a mushroom body (empty: none)
     pattern: PatternSynapses = field(default_factory=PatternSynapses)
     checkpoint: bool = True
+    network: str = "connectome"      # or "transformer": the control (ec/dense.py), columns of `width`
+    width: int = 1024
 
     def to_dict(self):
         d = dict(self.__dict__)
@@ -127,14 +129,23 @@ class ConnectomeMind(nn.Module):
         super().__init__()
         self.config = config
         self.vocab, self.latent, self.codes = vocab, latent, codes
-        self.kinds = plan.size[BRAIN]
         self.masks = Masks()
-        self.hops = nn.ModuleList(BrainHop(plan, config.rank, config.heads) for _ in range(config.hops))
-        self.bodies = nn.ModuleDict({str(h): MushroomBody(plan, config.pattern, seed=1000 + h) for h in config.pattern_hops})
+        if config.network == "transformer":
+            from .dense import DenseHop
+            self.kinds = config.width
+            self.hops = nn.ModuleList(DenseHop(config.width, config.heads, config.hops) for _ in range(config.hops))
+            self.bodies = nn.ModuleDict()
+            inner = list(range(config.width))
+            mbon = list(range(config.width))
+        else:
+            self.kinds = plan.size[BRAIN]
+            self.hops = nn.ModuleList(BrainHop(plan, config.rank, config.heads) for _ in range(config.hops))
+            self.bodies = nn.ModuleDict({str(h): MushroomBody(plan, config.pattern, seed=1000 + h) for h in config.pattern_hops})
+            inner = plan.kinds_of(BRAIN, [INNER])
+            mbon = plan.mushroom_body()["mbon"]
         self.final_gain = nn.Parameter(torch.ones(self.kinds))
         self.final_bias = nn.Parameter(torch.zeros(self.kinds))
-        self.register_buffer("inner", torch.tensor(plan.kinds_of(BRAIN, [INNER]), dtype=torch.long))
-        mbon = plan.mushroom_body()["mbon"]
+        self.register_buffer("inner", torch.tensor(inner, dtype=torch.long))
         self.register_buffer("mbon", torch.tensor(mbon, dtype=torch.long))
         self.word = nn.Embedding(vocab, config.entry)
         self.thought_in = nn.Linear(latent, config.entry)
@@ -241,7 +252,8 @@ class ConnectomeMind(nn.Module):
     def think(self, kept, heard, so_far, levels, language=1.0, held=1.0, loosen=0.0, generator=None, record=None):
         """One group (the next thought) with the memory kept by `remember`: heard [B, LENGTH];
         so_far for each of `levels` [B, LENGTH, latent]. -> scores of those levels, valence."""
-        memories = kept[0].shape[1] // MEMORY_PLACES
+        places = kept[0].shape[1] if torch.is_tensor(kept[0]) else kept[0][0].shape[2]     # (the control keeps keys and values)
+        memories = places // MEMORY_PLACES
         when = torch.tensor([memories], device=heard.device)
         x = self.group_start(heard[:, None], [s[:, None] for s in so_far], when, levels)
         masks = self.masks.get(x.device, memories, [memories], levels)
@@ -254,6 +266,6 @@ class ConnectomeMind(nn.Module):
 
     def parameter_counts(self):
         total = sum(p.numel() for p in self.parameters())
-        synapses = sum(h.within.raw.numel() + h.tuning.raw.numel() for h in self.hops)
+        synapses = sum(h.within.raw.numel() + h.tuning.raw.numel() for h in self.hops if hasattr(h, "within"))
         pattern = sum(p.numel() for b in self.bodies.values() for p in b.parameters())
         return {"total": total, "plan_synapses": synapses, "pattern": pattern, "outside_pattern": total - pattern}

@@ -88,6 +88,10 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--name", required=True)
     ap.add_argument("--density", type=float, default=16.0)
+    ap.add_argument("--network", default="connectome", choices=["connectome", "transformer"], help="transformer: the control, the same mind with standard blocks for the hops (ec/dense.py)")
+    ap.add_argument("--width", type=int, default=1024, help="the control's column width")
+    ap.add_argument("--hops", type=int, default=6)
+    ap.add_argument("--heads", type=int, default=4)
     ap.add_argument("--pattern-hops", default="2,4")
     ap.add_argument("--winners", type=float, default=0.05)
     ap.add_argument("--claws", type=int, default=6)
@@ -125,7 +129,10 @@ def main():
         settings = state["settings"]
     else:
         hops = tuple(int(h) for h in a.pattern_hops.split(",")) if a.density > 0 and a.pattern_hops else ()
-        config = MindConfig(pattern_hops=hops, pattern=PatternSynapses(density=max(a.density, 1.0), claws=a.claws, winners=a.winners), checkpoint=a.checkpoint)
+        if a.network == "transformer":
+            hops = ()
+        config = MindConfig(pattern_hops=hops, pattern=PatternSynapses(density=max(a.density, 1.0), claws=a.claws, winners=a.winners), checkpoint=a.checkpoint,
+                            network=a.network, width=a.width, hops=a.hops, heads=a.heads)
         settings = vars(a)
     config.checkpoint = a.checkpoint
     torch.manual_seed(1)
