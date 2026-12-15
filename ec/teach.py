@@ -77,6 +77,7 @@ class Teacher:
         so_far = [r.view(b, s - 1, LENGTH, -1) for r in self.codec.running(so_ids)]
         when = torch.arange(1, s, device=device)
         valence_label = torch.ones(b, s - 1, device=device)
+        spoken = t[:, 1:]                                   # each target thought's own pieces
         if self.negatives:
             # Near misses come in as more groups of the stretch, each standing in for one of its
             # thoughts (the same places in every row, as the columns' sight is one for the batch).
@@ -106,8 +107,13 @@ class Teacher:
             neg_so = [r.view(b, k, LENGTH, -1) for r in self.codec.running([c.reshape(b * k, -1) for c in neg_ids])]
             so_far = [torch.cat([a, n], 1) for a, n in zip(so_far, neg_so)]
             heard = torch.cat([heard, t[rows, pick - 1]], 1)
+            # what a near miss says: its pieces; another's thought, the other's; a mix of codes,
+            # the true pieces (its codes are what is wrong)
+            said = torch.where((kind == NEAR_MISS)[..., None], near, torch.where((kind == ANOTHER)[..., None], t[other_b, other_s], truth))
+            spoken = torch.cat([spoken, said], 1)
             when = torch.cat([when, pick[0]])
             # (a near miss whose codes all came out as the truth's is no miss: -1, not taught)
             valence_label = torch.cat([valence_label, torch.where(differs, 0.0, -1.0)], 1)
         fill = fill_mask(t[:, 1:].reshape(b, -1)).view(b, s - 1, LENGTH)
-        return {"memory": memory, "heard": heard, "so_far": so_far, "when": when, "targets": targets, "valence": valence_label, "fill": fill}
+        return {"memory": memory, "heard": heard, "so_far": so_far, "when": when, "targets": targets, "valence": valence_label, "fill": fill,
+                "spoken": spoken}

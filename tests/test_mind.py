@@ -68,7 +68,7 @@ def test_think_matches_forward(plan):
     """Run a level at a time with the memory kept, the mind gives what it gives taught all at once."""
     torch.manual_seed(0)
     codec = Codec(16384).cuda().eval()
-    cfg = MindConfig(thoughts=4, hops=2, pattern_hops=(1,), pattern=PatternSynapses(density=0.5), checkpoint=False)
+    cfg = MindConfig(thoughts=4, hops=2, pattern_hops=(1,), pattern=PatternSynapses(density=0.5), checkpoint=False, living=False, embodied=False, ephaptic=False)
     mind = ConnectomeMind(plan, 16384, codec.latent, codec.codes, cfg).cuda().eval()
     b = 1
     tokens = torch.randint(1, 16384, (b, 4, LENGTH), device="cuda")
@@ -78,19 +78,21 @@ def test_think_matches_forward(plan):
     running = codec.running([i[:, 1:].reshape(b * 3, -1) for i in ids])
     so_far = [r.view(b, 3, LENGTH, -1) for r in running]
     when = torch.arange(1, 4, device="cuda")
+    spoken = tokens[:, 1:]
     with torch.no_grad():
-        outs, val = mind(total[:, :3], tokens[:, :3], so_far, when)
+        outs, val = mind(total[:, :3], tokens[:, :3], so_far, when, spoken=spoken)
         kept = mind.remember(total[:, :3])
         for level in range(len(THOUGHT_LEVELS)):
-            o, v = mind.think(kept, tokens[:, 2], [so_far[level][:, 2]], [level])
+            o, _ = mind.think(kept, tokens[:, 2], [so_far[level][:, 2]], [level], spoken=spoken[:, 2])
             assert torch.allclose(o[0], outs[level][:, 2], atol=2e-2, rtol=2e-2), level
+        _, v = mind.think(kept, tokens[:, 2], [s[:, 2] for s in so_far], list(range(len(THOUGHT_LEVELS))), spoken=spoken[:, 2])
         assert torch.allclose(v, val[:, 2], atol=2e-2)
 
 
 @cuda
 def test_language_share_drops_connections(plan):
     torch.manual_seed(0)
-    cfg = MindConfig(thoughts=3, hops=1, pattern_hops=(), checkpoint=False)
+    cfg = MindConfig(thoughts=3, hops=1, pattern_hops=(), checkpoint=False, embodied=False, ephaptic=False)
     mind = ConnectomeMind(plan, 16384, 64, 1024, cfg).cuda().eval()
     syn = mind.hops[0].within
     assert syn.held(128) < syn.held(256)
@@ -160,12 +162,14 @@ def test_living_think_matches_forward(plan):
     running = codec.running([i[:, 1:].reshape(b * 3, -1) for i in ids])
     so_far = [r.view(b, 3, LENGTH, -1) for r in running]
     when = torch.arange(1, 4, device="cuda")
+    spoken = tokens[:, 1:]
     with torch.no_grad():
-        outs, val = mind(total[:, :3], tokens[:, :3], so_far, when)
+        outs, val = mind(total[:, :3], tokens[:, :3], so_far, when, spoken=spoken)
         kept = mind.remember(total[:, :3])
         for level in range(len(THOUGHT_LEVELS)):
-            o, v = mind.think(kept, tokens[:, 2], [so_far[level][:, 2]], [level])
+            o, _ = mind.think(kept, tokens[:, 2], [so_far[level][:, 2]], [level], spoken=spoken[:, 2])
             assert torch.allclose(o[0], outs[level][:, 2], atol=2e-2, rtol=2e-2), level
+        _, v = mind.think(kept, tokens[:, 2], [s[:, 2] for s in so_far], list(range(len(THOUGHT_LEVELS))), spoken=spoken[:, 2])
         assert torch.allclose(v, val[:, 2], atol=2e-2)
 
 
@@ -220,3 +224,31 @@ def test_embodied_lesson_learns_through_every_part(plan):
             assert "lesson_nats" in stats and stats["lesson_nats"] > 0
         else:
             assert mind.body.to_effort.weight.grad.abs().sum() > 0
+
+
+@cuda
+def test_spoken_pieces_see_only_those_before(plan):
+    """A spoken piece's scores do not change when a later piece of its thought does, nor when the
+    thought's codes do (the text's probability is the pieces' alone)."""
+    torch.manual_seed(0)
+    codec = Codec(16384).cuda().eval()
+    cfg = MindConfig(thoughts=3, hops=2, pattern_hops=(), checkpoint=False, embodied=False, ephaptic=False)
+    mind = ConnectomeMind(plan, 16384, codec.latent, codec.codes, cfg).cuda().eval()
+    tokens = torch.randint(1, 16384, (1, 3, LENGTH), device="cuda")
+    ids, total = codec.codes_of(tokens.view(-1, LENGTH))
+    ids = [i.view(1, 3, -1) for i in ids]
+    total = total.view(1, 3, LENGTH, -1)
+    so_far = [r.view(1, 2, LENGTH, -1) for r in codec.running([i[:, 1:].reshape(2, -1) for i in ids])]
+    when = torch.arange(1, 3, device="cuda")
+    spoken = tokens[:, 1:].clone()
+    with torch.no_grad():
+        a, _ = mind(total[:, :2], tokens[:, :2], so_far, when, spoken=spoken)
+        later = spoken.clone()
+        later[:, :, 10:] = torch.randint(1, 16384, later[:, :, 10:].shape, device="cuda")
+        b, _ = mind(total[:, :2], tokens[:, :2], so_far, when, spoken=later)
+        other_codes = [torch.randn_like(x) for x in so_far]
+        c, _ = mind(total[:, :2], tokens[:, :2], other_codes, when, spoken=spoken)
+    p = len(THOUGHT_LEVELS) - 1
+    assert torch.allclose(a[p][:, :, :11], b[p][:, :, :11], atol=1e-4)
+    assert not torch.allclose(a[p][:, :, 11:], b[p][:, :, 11:], atol=1e-4)
+    assert torch.allclose(a[p], c[p], atol=1e-4)

@@ -36,16 +36,24 @@ LESSONS = Path.home() / "code" / "games" / "lostvale" / "external" / "mind-work"
 CONNECTOME = ROOT / "data" / "plan" / "fly_connectome.rvcn"
 
 
-def code_length(outs, targets, fill):
+def code_length(outs, targets, fill, first=0):
     """Nats of each target thought, [B, T]: its seven levels of codes and its 24 pieces (fill
-    after a document's end is fixed by rule and not counted)."""
+    after a document's end is fixed by rule and not counted); `first`: the level outs[0] is."""
     total = 0.0
-    for level, (out, tgt) in enumerate(zip(outs, targets)):
+    for level, (out, tgt) in enumerate(zip(outs, targets), start=first):
         ce = F.cross_entropy(out.float().reshape(-1, out.shape[-1]), tgt.reshape(-1), reduction="none").view(tgt.shape)
         if level == PIECES:
             ce = ce.masked_fill(fill, 0.0)
         total = total + ce.sum(-1)
     return total
+
+
+def text_nats(mind, outs, targets, fill):
+    """Nats of each target thought's text [B, T]: a speaking mind's pieces alone; one that gives
+    the pieces from the thought's codes pays for the codes too."""
+    if mind.config.spoken:
+        return code_length(outs[PIECES:], targets[PIECES:], fill, first=PIECES)
+    return code_length(outs, targets, fill)
 
 
 def level_nats(outs, targets):
@@ -77,8 +85,8 @@ def validate(mind, teacher, windows, micro):
     for i in range(0, len(windows), micro):
         lesson = teacher.lesson(windows[i:i + micro])
         with torch.autocast("cuda", dtype=torch.bfloat16):
-            outs, _ = mind(lesson["memory"], lesson["heard"], lesson["so_far"], lesson["when"])
-        total += code_length(outs, lesson["targets"], lesson["fill"]).sum().item()
+            outs, _ = mind(lesson["memory"], lesson["heard"], lesson["so_far"], lesson["when"], spoken=lesson["spoken"])
+        total += text_nats(mind, outs, lesson["targets"], lesson["fill"]).sum().item()
         count += int((~lesson["fill"]).sum())
         levels += np.array(level_nats(outs, lesson["targets"])) * windows[i:i + micro].shape[0]
     teacher.corrupt, teacher.negatives = corrupt, neg
@@ -107,6 +115,7 @@ def main():
     ap.add_argument("--accumulate", type=int, default=16)
     ap.add_argument("--negatives", type=int, default=4, help="near misses a stretch, for rationale")
     ap.add_argument("--rationale-weight", type=float, default=0.2)
+    ap.add_argument("--code-weight", type=float, default=0.1, help="the weight of the thinking's codes beside the spoken pieces")
     ap.add_argument("--full", type=float, default=0.75, help="share of steps of the whole synapse set")
     ap.add_argument("--rate", type=float, default=3e-4)
     ap.add_argument("--checkpoint", action="store_true", help="recompute each hop in the backward pass (less memory, slower)")
@@ -188,15 +197,18 @@ def main():
     def micro_step(tokens, lang, held, backward=True):
         lesson = teacher.lesson(tokens)
         with torch.autocast("cuda", dtype=torch.bfloat16):
-            outs, valence = mind(lesson["memory"], lesson["heard"], lesson["so_far"], lesson["when"], language=lang, held=held)
+            outs, valence = mind(lesson["memory"], lesson["heard"], lesson["so_far"], lesson["when"], language=lang, held=held, spoken=lesson["spoken"])
             t = config.thoughts - 1
-            nats = code_length([o[:, :t] for o in outs], lesson["targets"], lesson["fill"]).sum() / (~lesson["fill"]).sum()
+            taught_outs = [o[:, :t] for o in outs]
+            pieces = (~lesson["fill"]).sum()
+            nats = text_nats(mind, taught_outs, lesson["targets"], lesson["fill"]).sum() / pieces
+            thinking = code_length(taught_outs[:PIECES], lesson["targets"][:PIECES], lesson["fill"]).sum() / pieces if config.spoken else 0.0
             label = lesson["valence"]
             taught = label >= 0
             bce = F.binary_cross_entropy_with_logits(valence.float(), label.clamp_min(0), reduction="none")
             pos, neg = taught & (label > 0.5), taught & (label < 0.5)
             rationale = 0.5 * (bce[pos].mean() + (bce[neg].mean() if neg.any() else 0.0))
-            loss = nats + settings["rationale_weight"] * rationale
+            loss = nats + settings.get("code_weight", 0.1) * thinking + settings["rationale_weight"] * rationale
         if backward:
             (loss / settings["accumulate"]).backward()
         right = ((valence.float() > 0) == (label > 0.5))[taught].float().mean()

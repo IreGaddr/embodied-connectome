@@ -60,6 +60,8 @@ class MindConfig:
     pattern_hops: tuple = (2, 4)     # hops whose columns have a mushroom body (empty: none)
     pattern: PatternSynapses = field(default_factory=PatternSynapses)
     checkpoint: bool = True
+    spoken: bool = True              # the pieces are spoken one by one (each sees those before it, never the thought's codes): the
+                                     # text's probability is theirs alone; the levels of codes are the mind's thinking, taught beside
     living: bool = True              # the membrane (ec/biophysics.py); False: the static hops
     embodied: bool = True            # eyes, body and senses, taught from Ragnavoxel's lessons (ec/body.py)
     ephaptic: bool = True            # the extracellular field between kinds (ec/geometry.py)
@@ -78,6 +80,9 @@ class MindConfig:
         d = dict(d)
         d["pattern"] = PatternSynapses(**d["pattern"])
         d["pattern_hops"] = tuple(d["pattern_hops"])
+        if "spoken" not in d:
+            # (a mind made when the pieces were given from the thought's codes)
+            d["spoken"] = False
         if "living" not in d:
             # (a mind made before its cells lived: the static hops, no body, no field)
             d.update(living=False, embodied=False, ephaptic=False)
@@ -101,8 +106,9 @@ class Masks:
     it stands for, which changes from lesson to lesson (near misses stand in for any thought), so
     that part is made each call, small and on the card."""
 
-    def __init__(self):
+    def __init__(self, spoken=False):
         self._cache = {}
+        self.spoken = spoken
 
     def get(self, device, memories, groups_at, levels=None):
         """memories: thoughts in memory; groups_at: for each group, how many of those thoughts it
@@ -119,6 +125,11 @@ class Masks:
             heard = roles < 0
             gg = heard[None, :] | ((roles[None, :] == roles[:, None]) & ~heard[:, None])
             gg &= ~(heard[:, None] & ~heard[None, :])
+            if self.spoken:
+                # a spoken piece's column sees the pieces before it (its own column holds the one before it), not those after
+                said = roles == PIECES
+                place = torch.arange(len(roles))
+                gg &= ~(said[:, None] & said[None, :] & (place[None, :] > place[:, None]))
             self._cache[key] = {"mm": _blocked(mm).to(device), "gg": _blocked(gg).to(device),
                                 "thought_of": thought_of.to(device)}
         made = self._cache[key]
@@ -137,7 +148,7 @@ class ConnectomeMind(nn.Module):
         super().__init__()
         self.config = config
         self.vocab, self.latent, self.codes = vocab, latent, codes
-        self.masks = Masks()
+        self.masks = Masks(config.spoken)
         self.plan_sizes = list(plan.size)
         self.living = config.network == "connectome" and config.living
         if config.network == "transformer":
@@ -196,14 +207,19 @@ class ConnectomeMind(nn.Module):
         which = (self.memory_when[:m, None, :] + self.memory_place[None, :, :]).reshape(m * MEMORY_PLACES, -1)
         return self._columns(self.thought_in(places), which)
 
-    def group_start(self, heard, so_far, when, levels=None):
+    def group_start(self, heard, so_far, when, levels=None, spoken=None):
         """heard [B, T, LENGTH] pieces; so_far: for each level in `levels` (all if None)
         [B, T, LENGTH, latent], what the levels before it add up to; when [T]: each group's
-        place in the stretch -> [B, T, G, kinds]."""
+        place in the stretch; spoken [B, T, LENGTH]: the thought's own pieces, when the mind
+        speaks them one by one (the pieces' column j is given piece j - 1, the first the last
+        heard) -> [B, T, G, kinds]."""
         levels = list(range(len(THOUGHT_LEVELS))) if levels is None else list(levels)
         b, t = heard.shape[:2]
         parts = [self.word(heard)]
         for s, lv in zip(so_far, levels):
+            if lv == PIECES and self.config.spoken:
+                parts.append(self.word(torch.cat([heard[..., -1:], spoken[..., :-1]], -1)))
+                continue
             parts.append(self.thought_in(shrink(s.reshape(b * t, LENGTH, self.latent), THOUGHT_LEVELS[lv]).reshape(b, t, THOUGHT_LEVELS[lv], self.latent)))
         entering = torch.cat(parts, 2)
         cols = torch.tensor(level_columns(levels), device=heard.device)
@@ -229,9 +245,12 @@ class ConnectomeMind(nn.Module):
             n = THOUGHT_LEVELS[lv]
             part = hidden[:, :, at:at + n]
             out.append(self.to_codes[lv](part) if lv < PIECES else self.to_pieces(part))
-            if lv == PIECES:
+            if lv == PIECES and not self.config.spoken:
                 valence = self.valence(h[:, :, at:at + n][..., self.mbon]).mean(2).squeeze(-1)
             at += n
+        if self.config.spoken:
+            # (the valence of the whole thought, its codes and its pieces: every level's columns)
+            valence = self.valence(h[..., self.mbon]).mean(2).squeeze(-1)
         return out, valence
 
     def _body(self, h):
@@ -239,12 +258,12 @@ class ConnectomeMind(nn.Module):
 
     # --- taught: a whole stretch at once ---
 
-    def forward(self, memory, heard, so_far, when, language=1.0, held=1.0):
+    def forward(self, memory, heard, so_far, when, language=1.0, held=1.0, spoken=None):
         """memory [B, M, LENGTH, latent]; heard [B, T, LENGTH]; so_far: for each of the eight
         levels [B, T, LENGTH, latent]; when [T] (the thought each group thinks, 1..M: it sees the
         memories before it). -> each level's scores, and the valence of each group's thought."""
         x_mem = self.memory_start(memory)
-        x_grp = self.group_start(heard, so_far, when)
+        x_grp = self.group_start(heard, so_far, when, spoken=spoken)
         masks = self.masks.get(x_grp.device, memory.shape[1], when.tolist())
         # (as tensors: a compiled hop serves every person's synapse set without being made again)
         threshold = torch.tensor(share_threshold(language), device=x_grp.device)
@@ -279,13 +298,13 @@ class ConnectomeMind(nn.Module):
         return kept
 
     @torch.no_grad()
-    def think(self, kept, heard, so_far, levels, language=1.0, held=1.0, loosen=0.0, generator=None, record=None):
+    def think(self, kept, heard, so_far, levels, language=1.0, held=1.0, loosen=0.0, generator=None, record=None, spoken=None):
         """One group (the next thought) with the memory kept by `remember`: heard [B, LENGTH];
         so_far for each of `levels` [B, LENGTH, latent]. -> scores of those levels, valence."""
         places = kept[0].shape[1] if torch.is_tensor(kept[0]) else kept[0][0].shape[2]     # (the control keeps keys and values)
         memories = places // MEMORY_PLACES
         when = torch.tensor([memories], device=heard.device)
-        x = self.group_start(heard[:, None], [s[:, None] for s in so_far], when, levels)
+        x = self.group_start(heard[:, None], [None if s is None else s[:, None] for s in so_far], when, levels, None if spoken is None else spoken[:, None])
         masks = self.masks.get(x.device, memories, [memories], levels)
         threshold = share_threshold(language)
         state = {"held": held, "loosen": loosen, "generator": generator, "record": record}

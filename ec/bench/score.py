@@ -95,9 +95,13 @@ class MindScorer:
                     lesson = self.teacher.lesson(tokens)
                     with torch.autocast("cuda", dtype=torch.bfloat16):
                         outs, valence = self.mind(lesson["memory"], lesson["heard"], lesson["so_far"], lesson["when"],
-                                                  language=self.language, held=self.held)
+                                                  language=self.language, held=self.held, spoken=lesson["spoken"])
                     total = 0.0
+                    # (a speaking mind's text costs its pieces alone; the codes are its thinking)
+                    first = PIECES if self.mind.config.spoken else 0
                     for level, (o, tgt) in enumerate(zip(outs, lesson["targets"])):
+                        if level < first:
+                            continue
                         ce = F.cross_entropy(o.float().reshape(-1, o.shape[-1]), tgt.reshape(-1), reduction="none").view(tgt.shape)
                         if level == PIECES:
                             ce = ce.masked_fill(lesson["fill"], 0.0)

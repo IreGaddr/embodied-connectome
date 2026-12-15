@@ -313,7 +313,7 @@ def lesson_forward(mind, batch, slot, thinking, language=1.0, held=1.0, generato
     senses_cols[:, 7, ik] = body.in_inner(now["inner"]).to(senses_cols.dtype)
     senses_cols = senses_cols + mind.tell(body.sense_which + body.beat_when).to(senses_cols.dtype)
     so_far = [s[:, None] for s in batch["so_far"]]
-    text_group = mind.group_start(heard[:, None], so_far, torch.zeros(1, dtype=torch.long, device=dev))
+    text_group = mind.group_start(heard[:, None], so_far, torch.zeros(1, dtype=torch.long, device=dev), spoken=batch["targets"][-1][:, None])
     # (a lesson's beat is not a place in a text's stretch: its "when" is the beat's own)
     text_group = text_group - mind.tell(mind.group_when[0]).to(text_group.dtype) + mind.tell(body.beat_when).to(text_group.dtype)
     d_grp = torch.cat([senses_cols[:, None], text_group], 2)                       # [B, 1, 92, N]
@@ -437,10 +437,13 @@ def lesson_loss(mind, teacher, lessons, picks, slot, thinking, share, corrupt=Tr
     if thinking:
         targets = [t[:, None] for t in batch["targets"]]
         fill = batch["fill"][:, None]
-        nats = code_length(outs, targets, fill).sum() / (~fill).sum()
+        from .train_mind import text_nats
+        pieces = (~fill).sum()
+        nats = text_nats(mind, outs, targets, fill).sum() / pieces
+        thinking = code_length(outs[:-1], targets[:-1], fill).sum() / pieces if mind.config.spoken else 0.0
         said = (((brain_motor - batch["brain_motor"]) * (1.0 - driven)) ** 2).sum() / (2.0 * n)
         right = [float((o.argmax(-1) == t).float().mean()) for o, t in zip(outs, targets)]
-        return nats + said, {"lesson_nats": float(nats), "lesson_said": float(said), "lesson_right": right}
+        return nats + 0.1 * thinking + said, {"lesson_nats": float(nats), "lesson_thinking": float(thinking), "lesson_said": float(said), "lesson_right": right}
     efforts = F.mse_loss(effort, batch["effort"]) * 20.0
     motors = (((brain_motor - batch["brain_motor"]) * driven) ** 2).sum() / (driven.sum() * n)
     return 2.0 * (efforts + motors), {"lesson_effort": float(efforts / 20.0), "lesson_motor": float(motors)}
@@ -467,8 +470,8 @@ def lesson_test(mind, teacher, lessons, count=256, batch=8, seed=3):
             outs, _, _, motor = lesson_forward(mind, b, 0, True, language=share)
         targets = [t[:, None] for t in b["targets"]]
         fill = b["fill"][:, None]
-        from .train_mind import code_length
-        nats += float(code_length(outs, targets, fill).sum() / (~fill).sum())
+        from .train_mind import text_nats
+        nats += float(text_nats(mind, outs, targets, fill).sum() / (~fill).sum())
         right += np.array([float((o.argmax(-1) == t).float().mean()) for o, t in zip(outs, targets)])
         said_right += float(((motor[:, L.VOICE] > 0.5) == (b["brain_motor"][:, L.VOICE] > 0.5)).float().sum())
         said_n += batch

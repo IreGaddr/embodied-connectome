@@ -35,8 +35,10 @@ ABLATION = [("ec0_20m", 0), ("ec1_20m", 1), ("ec4_20m", 4), ("ec16_20m", 16)]
 ABLATION_TF = "tf_20m"
 # What each part of the living mind adds, all at 20 M pieces.
 PARTS = [("ec_live_20m", "living, embodied, field"), ("ec_nofield_20m", "living, embodied, no field"),
-         ("ec_nobody_20m", "living, no body"), ("ec16_20m", "static hops (no membrane)"),
-         ("ncm_tf_20m", "the same mind with standard transformer blocks for the hops")]
+         ("ec_nobody_20m", "living, no body"), ("ec_static_20m", "static hops (no membrane)"),
+         ("ncm_tfs_20m", "the same mind with standard transformer blocks for the hops"),
+         ("ec16_20m", "static hops, pieces given from the codes (the first objective)"),
+         ("ncm_tf_20m", "transformer blocks, pieces given from the codes (the first objective)")]
 
 
 def load(name):
@@ -100,7 +102,7 @@ def main():
             tests = [r for r in rows if "lesson_test_nats" in r]
             if tests:
                 summary["lessons"][run] = tests[-1]
-    for run in ["ec_live", "ec_live_20m", "ec_nofield_20m", "ec_nobody_20m", "ncm_tf_20m", "ec16", "tf_hours", "tf_tokens", "ec0_20m", "ec1_20m", "ec4_20m", "ec16_20m", "tf_20m"]:
+    for run in ["ec_live", "ec_live_20m", "ec_nofield_20m", "ec_nobody_20m", "ec_static_20m", "ncm_tfs_20m", "ncm_tf_20m", "ec16", "tf_hours", "tf_tokens", "ec0_20m", "ec1_20m", "ec4_20m", "ec16_20m", "tf_20m"]:
         c = curve(run)
         if c:
             # held-out nats a piece -> bits a byte (the same pieces for every one of our runs)

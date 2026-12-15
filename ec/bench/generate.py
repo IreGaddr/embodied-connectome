@@ -45,10 +45,37 @@ class Imagining:
                 ids.append(code)
                 up = stretch(self.codec.book[level][code], LENGTH)
                 total = up if total is None else total + up
-            else:
+            elif not self.mind.config.spoken:
                 pieces = logits.argmax(-1)
                 own += -torch.log_softmax(logits, -1).gather(-1, pieces[..., None]).squeeze(-1).sum(-1)
                 return pieces, ids, valence.float(), own
+            else:
+                return self._speak(kept, heard, ids, k, temperature, loosen, generator)
+
+    @torch.no_grad()
+    def _speak(self, kept, heard, ids, k, temperature, loosen, generator):
+        """The thought's pieces spoken one by one (each from those before it), the END piece
+        filling out the rest once said; then the valence of the whole thought, its codes and its
+        pieces. -> pieces, codes, valence, the nats of the pieces it chose."""
+        pieces = torch.full((k, LENGTH), self.end, dtype=torch.long, device=self.device)
+        done = torch.zeros(k, dtype=torch.bool, device=self.device)
+        own = torch.zeros(k, device=self.device)
+        for j in range(LENGTH):
+            with torch.autocast("cuda", dtype=torch.bfloat16):
+                outs, _ = self.mind.think(kept, heard, [None], [PIECES], self.language, self.held, loosen=loosen, generator=generator, spoken=pieces)
+            logits = outs[0][:, j].float()
+            piece = sample(logits, temperature, generator)
+            piece = torch.where(done, torch.full_like(piece, self.end), piece)
+            own += torch.where(done, torch.zeros_like(own), -torch.log_softmax(logits, -1).gather(-1, piece[:, None]).squeeze(-1))
+            pieces[:, j] = piece
+            done |= piece == self.end
+            if bool(done.all()):
+                break
+        # the whole thought at once, for its valence
+        running = self.codec.running(ids)
+        with torch.autocast("cuda", dtype=torch.bfloat16):
+            _, valence = self.mind.think(kept, heard, [r.float() for r in running], list(range(len(THOUGHT_LEVELS))), self.language, self.held, spoken=pieces)
+        return pieces, ids, valence.float(), own
 
     @torch.no_grad()
     def continue_text(self, context_thoughts, thoughts, mode="plain", temperature=1.0, creativity=0.5, rationale=5, seed=0):

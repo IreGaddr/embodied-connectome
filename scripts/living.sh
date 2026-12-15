@@ -57,11 +57,14 @@ if [ ! -f runs/tf_hours/final.pt ]; then
 fi
 bench tf_hours --transformer tf_hours
 
-# 6. what each part adds, at 20 M pieces: the living mind; without its body; without its field
+# 6. what each part adds, at 20 M pieces: the living mind; without its body; without its field;
+#    without the membrane; with standard transformer blocks for the hops
 train ec_live_20m $PY -m ec.train_mind --name ec_live_20m $LIVE --branch-from ec_live --branch-step 2604 --tokens 20000000
 train ec_nobody_20m $PY -m ec.train_mind --name ec_nobody_20m $LIVE --no-body --tokens 20000000
 train ec_nofield_20m $PY -m ec.train_mind --name ec_nofield_20m $LIVE --no-field --tokens 20000000
-for m in ec_live_20m ec_nobody_20m ec_nofield_20m ec16_20m ncm_tf_20m; do bench $m --mind $m; done
+train ec_static_20m $PY -m ec.train_mind --name ec_static_20m --density 16 --hops 6 --heads 4 --static --tokens 20000000
+train ncm_tfs_20m $PY -m ec.train_mind --name ncm_tfs_20m --network transformer --width 1024 --hops 16 --heads 16 --tokens 20000000
+for m in ec_live_20m ec_nobody_20m ec_nofield_20m ec_static_20m ncm_tfs_20m ec16_20m ncm_tf_20m; do bench $m --mind $m; done
 
 # 7. judge and report
 step judge $PY -m ec.bench.run --judge
