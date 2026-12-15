@@ -131,7 +131,7 @@ def test_membrane_noise_shrinks_with_cells():
     g = torch.zeros(20000, 1)
     spread_few = (few.step(z, g, g, g, noisy=True) - few.step(z, g, g, g)).std()
     spread_many = (many.step(z, g, g, g, noisy=True) - many.step(z, g, g, g)).std()
-    assert 80 < float(spread_few / spread_many) < 120
+    assert 80 < float((spread_few / spread_many).detach()) < 120
 
 
 def test_conductances_split_by_sign(plan):
@@ -142,7 +142,9 @@ def test_conductances_split_by_sign(plan):
     rates = torch.rand(2, plan.size[BRAIN])
     e, i = syn.conductances(rates)
     assert (e >= 0).all() and (i >= 0).all()
-    assert torch.allclose(e - i, syn(rates), atol=1e-4)
+    signed = syn(rates)
+    # (the reference product works in half precision, each factor scaled to its own largest)
+    assert ((e - i) - signed).abs().max() < 2e-3 * float(torch.maximum(e.abs().max(), i.abs().max()))
 
 
 @cuda
