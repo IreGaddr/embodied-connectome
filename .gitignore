@@ -7,3 +7,4 @@ logs/
 scratch/
 results/*.npy
 results/*.generations.json
+data/lessons/
