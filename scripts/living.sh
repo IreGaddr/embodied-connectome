@@ -38,12 +38,16 @@ until grep -q "DIAGNOSIS DONE" "$Q" || grep -q "FAIL train ec16_20m\|FAIL train 
 step tests $PY -m pytest -q tests
 
 # 4. lives lived in headless Ragnavoxel (rvmind, 6 threads)
+one_life() {   # name count seed
+  local out=data/lessons/$1.rvml
+  if [ -f "$out" ]; then return 0; fi
+  (cd "$HOME/code/games/lostvale" && "$RVMIND" lessons --out "$OLDPWD/$out.part" --count "$2" --seed "$3" --beats 7 --threads 6) || return 1
+  mv "$out.part" "$out"
+}
 gen() {
   mkdir -p data/lessons
-  for i in $(seq 0 19); do
-    [ -f data/lessons/life_$i.rvml ] || (cd "$HOME/code/games/lostvale" && "$RVMIND" lessons --out "$OLDPWD/data/lessons/life_$i.rvml.part" --count 5000 --seed $((1000 + i)) --beats 7 --threads 6) && mv data/lessons/life_$i.rvml.part data/lessons/life_$i.rvml || return 1
-  done
-  [ -f data/lessons/life_test.rvml ] || (cd "$HOME/code/games/lostvale" && "$RVMIND" lessons --out "$OLDPWD/data/lessons/life_test.rvml.part" --count 1000 --seed 777 --beats 7 --threads 6) && mv data/lessons/life_test.rvml.part data/lessons/life_test.rvml
+  for i in $(seq 0 19); do one_life life_$i 5000 $((1000 + i)) || return 1; done
+  one_life life_test 1000 777
 }
 step lessons gen
 LESSONS=$(ls data/lessons/life_[0-9]*.rvml | tr '\n' ',' | sed 's/,$//'),$(ls $HOME/code/games/lostvale/external/mind-work/lessons_[0-9].rvml | tr '\n' ',' | sed 's/,$//')
