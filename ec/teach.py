@@ -116,4 +116,4 @@ class Teacher:
             valence_label = torch.cat([valence_label, torch.where(differs, 0.0, -1.0)], 1)
         fill = fill_mask(t[:, 1:].reshape(b, -1)).view(b, s - 1, LENGTH)
         return {"memory": memory, "heard": heard, "so_far": so_far, "when": when, "targets": targets, "valence": valence_label, "fill": fill,
-                "spoken": spoken}
+                "spoken": spoken, "memory_pieces": t[:, :-1]}

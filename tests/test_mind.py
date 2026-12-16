@@ -80,8 +80,8 @@ def test_think_matches_forward(plan):
     when = torch.arange(1, 4, device="cuda")
     spoken = tokens[:, 1:]
     with torch.no_grad():
-        outs, val = mind(total[:, :3], tokens[:, :3], so_far, when, spoken=spoken)
-        kept = mind.remember(total[:, :3])
+        outs, val = mind(total[:, :3], tokens[:, :3], so_far, when, spoken=spoken, memory_pieces=tokens[:, :3])
+        kept = mind.remember(total[:, :3], pieces=tokens[:, :3])
         for level in range(len(THOUGHT_LEVELS)):
             o, _ = mind.think(kept, tokens[:, 2], [so_far[level][:, 2]], [level], spoken=spoken[:, 2])
             assert torch.allclose(o[0], outs[level][:, 2], atol=2e-2, rtol=2e-2), level
@@ -166,8 +166,8 @@ def test_living_think_matches_forward(plan):
     when = torch.arange(1, 4, device="cuda")
     spoken = tokens[:, 1:]
     with torch.no_grad():
-        outs, val = mind(total[:, :3], tokens[:, :3], so_far, when, spoken=spoken)
-        kept = mind.remember(total[:, :3])
+        outs, val = mind(total[:, :3], tokens[:, :3], so_far, when, spoken=spoken, memory_pieces=tokens[:, :3])
+        kept = mind.remember(total[:, :3], pieces=tokens[:, :3])
         for level in range(len(THOUGHT_LEVELS)):
             o, _ = mind.think(kept, tokens[:, 2], [so_far[level][:, 2]], [level], spoken=spoken[:, 2])
             assert torch.allclose(o[0], outs[level][:, 2], atol=2e-2, rtol=2e-2), level
@@ -244,12 +244,12 @@ def test_spoken_pieces_see_only_those_before(plan):
     when = torch.arange(1, 3, device="cuda")
     spoken = tokens[:, 1:].clone()
     with torch.no_grad():
-        a, _ = mind(total[:, :2], tokens[:, :2], so_far, when, spoken=spoken)
+        a, _ = mind(total[:, :2], tokens[:, :2], so_far, when, spoken=spoken, memory_pieces=tokens[:, :2])
         later = spoken.clone()
         later[:, :, 10:] = torch.randint(1, 16384, later[:, :, 10:].shape, device="cuda")
-        b, _ = mind(total[:, :2], tokens[:, :2], so_far, when, spoken=later)
+        b, _ = mind(total[:, :2], tokens[:, :2], so_far, when, spoken=later, memory_pieces=tokens[:, :2])
         other_codes = [torch.randn_like(x) for x in so_far]
-        c, _ = mind(total[:, :2], tokens[:, :2], other_codes, when, spoken=spoken)
+        c, _ = mind(total[:, :2], tokens[:, :2], other_codes, when, spoken=spoken, memory_pieces=tokens[:, :2])
     p = len(THOUGHT_LEVELS) - 1
     assert torch.allclose(a[p][:, :, :11], b[p][:, :, :11], atol=1e-4)
     assert not torch.allclose(a[p][:, :, 11:], b[p][:, :, 11:], atol=1e-4)
@@ -271,3 +271,27 @@ def test_membrane_step_gradients():
     settle = (e * E_EXCITE + i * E_QUIET + cur) / total
     plain = settle + (v - settle) * torch.exp(-k * total)
     assert torch.allclose(plain, _Step.apply(v, ge, gi, cur, leak, k))
+
+
+@cuda
+def test_memory_pieces_seen_only_after_their_thought(plan):
+    """A group sees the pieces of the thoughts before it, never those of its own or later ones."""
+    torch.manual_seed(0)
+    codec = Codec(16384).cuda().eval()
+    cfg = MindConfig(thoughts=4, hops=2, pattern_hops=(), checkpoint=False, embodied=False, ephaptic=False)
+    mind = ConnectomeMind(plan, 16384, codec.latent, codec.codes, cfg).cuda().eval()
+    tokens = torch.randint(1, 16384, (1, 4, LENGTH), device="cuda")
+    ids, total = codec.codes_of(tokens.view(-1, LENGTH))
+    ids = [i.view(1, 4, -1) for i in ids]
+    total = total.view(1, 4, LENGTH, -1)
+    so_far = [r.view(1, 3, LENGTH, -1) for r in codec.running([i[:, 1:].reshape(3, -1) for i in ids])]
+    when = torch.arange(1, 4, device="cuda")
+    with torch.no_grad():
+        a, _ = mind(total[:, :3], tokens[:, :3], so_far, when, spoken=tokens[:, 1:], memory_pieces=tokens[:, :3])
+        changed = tokens[:, :3].clone()
+        changed[:, 2] = torch.randint(1, 16384, (1, LENGTH), device="cuda")
+        b, _ = mind(total[:, :3], tokens[:, :3], so_far, when, spoken=tokens[:, 1:], memory_pieces=changed)
+    p = len(THOUGHT_LEVELS) - 1
+    # the third remembered thought is seen by the third group alone
+    assert torch.allclose(a[p][:, :2], b[p][:, :2], atol=1e-4)
+    assert not torch.allclose(a[p][:, 2], b[p][:, 2], atol=1e-4)

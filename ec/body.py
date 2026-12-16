@@ -37,12 +37,13 @@ from torch.utils.checkpoint import checkpoint
 from . import lessons as L
 from .biophysics import Membrane
 from .codec import LENGTH, THOUGHT_LEVELS, shrink
+from .lessons import MEMORY_PLACES
 from .connectome import Synapses
 from .plan import BODY, BRAIN, EYE, HEARING, INNER, LIMB, MOTOR, OTHER, PART_NAMES, PROJECTION, GLAND, SIGHT, SMELL, TASTE, TOUCH, WARMTH
 
 SENSE_COLUMNS = 8
 LESSON_GROUP = SENSE_COLUMNS + LENGTH + sum(THOUGHT_LEVELS)       # 92
-LESSON_MEMORY = (L.THOUGHTS_BEFORE + L.RECALLED) * L.MEMORY_PLACES  # 48
+LESSON_THOUGHTS = L.THOUGHTS_BEFORE + L.RECALLED                    # the thoughts a beat remembers
 
 
 class FreeLooking(nn.Module):
@@ -165,7 +166,9 @@ class LessonColumns:
     tools/mind/mind.py's Columns, with the brain's memory first and its group laid out as the
     text's: senses, heard pieces, the eight levels)."""
 
-    def __init__(self):
+    def __init__(self, per_thought):
+        self.memory = LESSON_THOUGHTS * per_thought
+        LESSON_MEMORY = self.memory
         self.eye_count = 2 * 2 * L.RINGS * L.SECTORS
         self.eye_slot = torch.cat([torch.zeros(self.eye_count // 2, dtype=torch.long), torch.full((self.eye_count // 2,), L.SLOT_SIGHT, dtype=torch.long)])
         self.body_count = 2 * L.SEGMENTS
@@ -212,7 +215,7 @@ class LessonColumns:
         # The brain's own sight, in the text's form: the memory sees the memory; the group sees
         # the memory and, of the group, what the rules above allow.
         bb = out[(BRAIN, BRAIN)]
-        m = LESSON_MEMORY
+        m = self.memory
         brain = {"mm": torch.zeros(m, m, device=device), "gm": torch.zeros(1, m, device=device), "gg": bb[m:, m:]}
         # Lookers that are the brain's group columns only, for the other parts' fibres into it.
         rows = {(BRAIN, q): out[(BRAIN, q)][m:] for q in (EYE, BODY)}
@@ -228,7 +231,7 @@ class Embodiment(nn.Module):
         cells = [np.array([plan.names[g].neurons for g in plan.of_part[p]]) for p in range(3)]
         fields = [part_field(PART_NAMES[p], config.field_modes) if config.ephaptic else None for p in range(3)]
         senders = senders_between(plan)
-        self.columns = LessonColumns()
+        self.columns = LessonColumns(MEMORY_PLACES + (LENGTH if config.memory_pieces else 0))
         self.hops = nn.ModuleList(EmbodiedHop(plan, config.rank, config.heads, fields, cells, senders) for _ in range(config.hops))
 
         def kinds(part, roles):
@@ -295,10 +298,10 @@ def lesson_forward(mind, batch, slot, thinking, language=1.0, held=1.0, generato
     sensing = sensing.index_add(-1, body.hurt_kinds, body.in_hurt(part[..., 3:6]).to(dt))
     sensing = sensing.index_add(-1, body.limb_kinds, body.in_limb(part[..., 6:]).to(dt))
     d_body = torch.cat([sensing, torch.zeros_like(sensing)], 1) + body.tell_body(body.body_which).to(dt)
-    # brain memory: the two thoughts before and two recalled, at their twelve places
+    # brain memory: the two thoughts before and two recalled, at their twelve places (and their pieces)
+    LESSON_MEMORY = cols.memory
     memory = batch["memory"]
-    which_mem = (body.memory_which[:, None, :] + mind.memory_place[None, :, :]).reshape(LESSON_MEMORY, -1)
-    d_mem = mind._columns(mind.thought_in(memory.reshape(b, LESSON_MEMORY, -1)), which_mem)
+    d_mem = mind.memory_columns(mind.thought_in(memory.reshape(b, LESSON_THOUGHTS * MEMORY_PLACES, -1)), batch["memory_pieces"], body.memory_which)
     # brain group: the senses' columns, then the text's group (heard pieces, eight levels)
     n_brain = mind.kinds
     senses_cols = torch.zeros(b, SENSE_COLUMNS, n_brain, device=dev, dtype=d_mem.dtype)

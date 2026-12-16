@@ -85,7 +85,7 @@ def validate(mind, teacher, windows, micro):
     for i in range(0, len(windows), micro):
         lesson = teacher.lesson(windows[i:i + micro])
         with torch.autocast("cuda", dtype=torch.bfloat16):
-            outs, _ = mind(lesson["memory"], lesson["heard"], lesson["so_far"], lesson["when"], spoken=lesson["spoken"])
+            outs, _ = mind(lesson["memory"], lesson["heard"], lesson["so_far"], lesson["when"], spoken=lesson["spoken"], memory_pieces=lesson["memory_pieces"])
         total += text_nats(mind, outs, lesson["targets"], lesson["fill"]).sum().item()
         count += int((~lesson["fill"]).sum())
         levels += np.array(level_nats(outs, lesson["targets"])) * windows[i:i + micro].shape[0]
@@ -126,6 +126,7 @@ def main():
     ap.add_argument("--lesson-share", type=float, default=0.25, help="lesson batches a step, per stretch batch")
     ap.add_argument("--lesson-batch", type=int, default=8)
     ap.add_argument("--static", action="store_true", help="the hops without the membrane (the mind before its cells lived)")
+    ap.add_argument("--no-memory-pieces", action="store_true", help="the memory keeps each thought's concepts alone, not its pieces")
     ap.add_argument("--no-body", action="store_true", help="the brain alone (no eyes, body or senses)")
     ap.add_argument("--no-field", action="store_true", help="no extracellular field between kinds")
     a = ap.parse_args()
@@ -151,7 +152,7 @@ def main():
         if a.network == "transformer":
             hops = ()
         config = MindConfig(pattern_hops=hops, pattern=PatternSynapses(density=max(a.density, 1.0), claws=a.claws, winners=a.winners), checkpoint=a.checkpoint,
-                            network=a.network, width=a.width, hops=a.hops, heads=a.heads, living=not a.static, embodied=not a.no_body and not a.static, ephaptic=not a.no_field and not a.static)
+                            network=a.network, width=a.width, hops=a.hops, heads=a.heads, memory_pieces=not a.no_memory_pieces, living=not a.static, embodied=not a.no_body and not a.static, ephaptic=not a.no_field and not a.static)
         settings = vars(a)
     config.checkpoint = a.checkpoint
     torch.manual_seed(1)
@@ -197,7 +198,7 @@ def main():
     def micro_step(tokens, lang, held, backward=True):
         lesson = teacher.lesson(tokens)
         with torch.autocast("cuda", dtype=torch.bfloat16):
-            outs, valence = mind(lesson["memory"], lesson["heard"], lesson["so_far"], lesson["when"], language=lang, held=held, spoken=lesson["spoken"])
+            outs, valence = mind(lesson["memory"], lesson["heard"], lesson["so_far"], lesson["when"], language=lang, held=held, spoken=lesson["spoken"], memory_pieces=lesson["memory_pieces"])
             t = config.thoughts - 1
             taught_outs = [o[:, :t] for o in outs]
             pieces = (~lesson["fill"]).sum()

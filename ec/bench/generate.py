@@ -27,14 +27,16 @@ class Imagining:
         self.language, self.held = language, held
 
     @torch.no_grad()
-    def thought(self, memory, heard, k, temperature=1.0, loosen=0.0, generator=None):
+    def thought(self, memory, heard, k, temperature=1.0, loosen=0.0, generator=None, pieces=None):
         """k candidate next thoughts. memory [1, M, 24, latent]; heard [1, 24]. -> pieces
         [k, 24], codes (list of 7 [k, n]), valence [k], the nats the mind gave its own choices [k]."""
-        kept = [r.expand(k, -1, -1) for r in self.mind.remember(memory, self.language, self.held)]
+        kept = [r.expand(k, -1, -1) for r in self.mind.remember(memory, self.language, self.held, pieces)]
         heard = heard.expand(k, -1)
         ids, total = [], None
         own = torch.zeros(k, device=self.device)
         for level in range(len(THOUGHT_LEVELS)):
+            if level == PIECES and self.mind.config.spoken:
+                return self._speak(kept, heard, ids, k, temperature, loosen, generator)
             so_far = torch.zeros(k, LENGTH, self.codec.latent, device=self.device) if total is None else total
             with torch.autocast("cuda", dtype=torch.bfloat16):
                 outs, valence = self.mind.think(kept, heard, [so_far], [level], self.language, self.held, loosen=loosen, generator=generator)
@@ -45,12 +47,10 @@ class Imagining:
                 ids.append(code)
                 up = stretch(self.codec.book[level][code], LENGTH)
                 total = up if total is None else total + up
-            elif not self.mind.config.spoken:
+            else:
                 pieces = logits.argmax(-1)
                 own += -torch.log_softmax(logits, -1).gather(-1, pieces[..., None]).squeeze(-1).sum(-1)
                 return pieces, ids, valence.float(), own
-            else:
-                return self._speak(kept, heard, ids, k, temperature, loosen, generator)
 
     @torch.no_grad()
     def _speak(self, kept, heard, ids, k, temperature, loosen, generator):
@@ -92,13 +92,14 @@ class Imagining:
             with torch.autocast("cuda", dtype=torch.bfloat16):
                 _, total = self.codec.codes_of(seq[-16:])
             memory = total.float()[None]
+            remembered = seq[-16:][None]
             heard = seq[-1:]
             if mode == "plain":
-                pieces, _, _, _ = self.thought(memory, heard, 1, temperature, 0.0, g)
+                pieces, _, _, _ = self.thought(memory, heard, 1, temperature, 0.0, g, remembered)
                 chosen = pieces[0]
             else:
-                plain, _, v_plain, own_plain = self.thought(memory, heard, 1, temperature, 0.0, g)
-                bold, _, v_bold, own_bold = self.thought(memory, heard, max(1, rationale - 1), temperature, 2.0 * creativity, g)
+                plain, _, v_plain, own_plain = self.thought(memory, heard, 1, temperature, 0.0, g, remembered)
+                bold, _, v_bold, own_bold = self.thought(memory, heard, max(1, rationale - 1), temperature, 2.0 * creativity, g, remembered)
                 best = int(v_bold.argmax())
                 margin = 2.0 * (1.0 - creativity)
                 if float(v_bold[best]) > float(v_plain[0]) + margin:

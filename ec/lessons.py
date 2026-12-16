@@ -203,6 +203,7 @@ class LessonTeacher:
         before = torch.tensor(lessons.senses([(l, b - 1) for l, b in picks]), device=dev)
         heard = torch.tensor([self.block(lessons.heard[l][b - of]) for l, b in picks], dtype=torch.long, device=dev)
         memory = torch.zeros(n, THOUGHTS_BEFORE + RECALLED, MEMORY_PLACES, self.codec.latent, device=dev)
+        memory_pieces = torch.full((n, THOUGHTS_BEFORE + RECALLED, LENGTH), self.end, dtype=torch.long, device=dev)
         wanted, where = [], []
         for i, (l, b) in enumerate(picks):
             for back in range(THOUGHTS_BEFORE):
@@ -213,8 +214,9 @@ class LessonTeacher:
                 if row[l][b - of]:
                     wanted.append(row[l][b - of])
                     where.append((i, THOUGHTS_BEFORE + r))
-        for (i, place), (_, _, mem) in zip(where, self.thoughts(wanted)):
+        for (i, place), (said, _, mem) in zip(where, self.thoughts(wanted)):
             memory[i, place] = mem
+            memory_pieces[i, place] = said
         target = self.thoughts([lessons.thought[l][b - of] for l, b in picks])
         pieces = torch.stack([t[0] for t in target])
         ids = [torch.stack([t[1][level] for t in target]) for level in range(len(LEVELS))]
@@ -242,6 +244,6 @@ class LessonTeacher:
         is_end = pieces == self.end
         first = torch.where(is_end.any(1), is_end.float().argmax(1), torch.full((n,), LENGTH, device=dev))
         fill = torch.arange(LENGTH, device=dev)[None, :] > first[:, None]
-        return {"senses_before": split_senses(before), "senses": split_senses(senses), "heard": heard, "memory": memory,
+        return {"senses_before": split_senses(before), "senses": split_senses(senses), "heard": heard, "memory": memory, "memory_pieces": memory_pieces,
                 "so_far": [r.float() for r in running], "targets": ids + [pieces], "fill": fill, "effort": effort,
                 "brain_motor": brain_motor, "language": float(np.mean([lessons.language[l] for l, _ in picks]))}

@@ -95,7 +95,7 @@ class MindScorer:
                     lesson = self.teacher.lesson(tokens)
                     with torch.autocast("cuda", dtype=torch.bfloat16):
                         outs, valence = self.mind(lesson["memory"], lesson["heard"], lesson["so_far"], lesson["when"],
-                                                  language=self.language, held=self.held, spoken=lesson["spoken"])
+                                                  language=self.language, held=self.held, spoken=lesson["spoken"], memory_pieces=lesson["memory_pieces"])
                     total = 0.0
                     # (a speaking mind's text costs its pieces alone; the codes are its thinking)
                     first = PIECES if self.mind.config.spoken else 0
