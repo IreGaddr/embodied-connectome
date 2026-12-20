@@ -1,10 +1,42 @@
-.venv/
+# Python
 __pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+
+# Editors and OS
+.vscode/
+.idea/
+*.swp
+.DS_Store
+
+# Secrets (never commit)
+.env
+.env.*
+*.pem
+*.key
+.hf_token
+
+# Data streamed or generated locally (tens of GB)
 data/corpus/
 data/bench/
+data/lessons/
+data/plan/geometry.npz
+data/plan/human_geometry.npz
+
+# Training runs, checkpoints and logs
 runs/
 logs/
 scratch/
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+
+# Large benchmark outputs (results/*.json summaries and report.md are kept)
 results/*.npy
 results/*.generations.json
-data/lessons/

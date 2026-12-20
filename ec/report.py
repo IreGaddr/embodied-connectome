@@ -24,24 +24,39 @@ CHANCE = {"pattern_letters": 0.25, "pattern_numbers": 0.25, "pattern_motifs": 0.
 
 # The models, in the report's order, with what they are.
 MODELS = [
+    ("ec_human_v3_ncm", "Human-Scaled Embodied Connectome v3 + NCM Polish (129 M tok, matched to TF)"),
+    ("ec_human_v3", "Human-Scaled Embodied Connectome v3 (114 M tok, 1.45 kg human 3D + Ragnavoxel)"),
+    ("ec_human_full", "Human-Scaled Embodied Connectome (1.45 kg human 3D geometry + NCM + Ragnavoxel)"),
+    ("ec_human_6m", "Human-Scaled Embodied Connectome (6.5 M verification run)"),
+    ("ec_v2_full", "Embodied Connectome v2 (fly geometry + fixed NCM + biophysics)"),
     ("ec_mind", "Embodied Connectome, living and embodied, verbatim memory"),
-    ("ec_live", "Embodied Connectome, living and embodied (membrane, field, eyes and body)"),
-    ("ec16", "Embodied Connectome before its cells lived (static hops)"),
-    ("tf_tokens", "Transformer 225 M, same pieces as the Connectome"),
-    ("tf_hours", "Transformer 225 M, same GPU hours as the Connectome"),
+    ("ec_live", "Embodied Connectome, living and embodied (old setup)"),
+    ("ec16", "Embodied Connectome before its cells lived (old static hops)"),
+    ("tf_tokens", "Transformer 219 M, same pieces as the Connectome"),
+    ("tf_hours", "Transformer 219 M, same GPU hours as the Connectome"),
     ("SmolLM2-135M", "SmolLM2-135M (open, 2 T pieces)"),
     ("SmolLM2-360M", "SmolLM2-360M (open, 4 T pieces)"),
 ]
 ABLATION = [("ec0_20m", 0), ("ec1_20m", 1), ("ec4_20m", 4), ("ec16_20m", 16)]
 ABLATION_TF = "tf_20m"
-# What each part of the living mind adds, all at 20 M pieces.
-PARTS = [("ec_mind_20m", "living, embodied, field"), ("ec_nofield_20m", "living, embodied, no field"),
-         ("ec_nobody_20m", "living, no body"), ("ec_static_20m", "static hops (no membrane)"),
-         ("ncm_tfm_20m", "the same mind with standard transformer blocks for the hops, verbatim memory"),
-         ("ncm_tfs_20m", "transformer blocks for the hops, memory of concepts alone"),
-         ("tf_20m", "token transformer 219 M"),
-         ("ec16_20m", "static hops, pieces given from the codes (the first objective)"),
-         ("ncm_tf_20m", "transformer blocks, pieces given from the codes (the first objective)")]
+# What each part of the living mind adds, all at 15 M (or legacy 20 M) pieces.
+PARTS = [
+    ("abl_full_15m", "Full Human Embodied Connectome (15 M: living + human 3D + ephaptic + body)"),
+    ("abl_nobody_15m", "- Ragnavoxel Body (15 M: living + human 3D + ephaptic, text-only)"),
+    ("abl_nofield_15m", "- 3D Human Ephaptic Field (15 M: living + human 3D, no field/body)"),
+    ("abl_flygeo_15m", "- Human Geometry & Cortical Expansion (15 M: raw 1x fly geometry, no body)"),
+    ("abl_static_15m", "- Living Conductance Membranes (15 M: static RMSNorm+GELU hops, human cortex)"),
+    ("tf_15m", "Pure Transformer 219 M (15 M matched tokens)"),
+    ("ec_mind_20m", "living, embodied, field"),
+    ("ec_nofield_20m", "living, embodied, no field"),
+    ("ec_nobody_20m", "living, no body"),
+    ("ec_static_20m", "static hops (no membrane)"),
+    ("ncm_tfm_20m", "the same mind with standard transformer blocks for the hops, verbatim memory"),
+    ("ncm_tfs_20m", "transformer blocks for the hops, memory of concepts alone"),
+    ("tf_20m", "token transformer 219 M"),
+    ("ec16_20m", "static hops, pieces given from the codes (the first objective)"),
+    ("ncm_tf_20m", "transformer blocks, pieces given from the codes (the first objective)"),
+]
 
 
 def load(name):
@@ -98,14 +113,14 @@ def main():
             continue
         summary["parts"].append({"name": name, "label": label, "bits_per_byte": res.get("bits_per_byte"), "groups": group_scores(res),
                                  "training": res.get("training"), "parameters": res.get("parameters"), "tasks": res.get("tasks")})
-    for run in ["ec_mind", "ec_live", "ec_mind_20m", "ec_nofield_20m"]:
+    for run in ["ec_human_v3_ncm", "ec_human_v3", "ec_human_full", "abl_full_15m", "ec_human_6m", "ec_v2_full", "ec_mind", "ec_live", "ec_mind_20m", "ec_nofield_20m"]:
         p = RUNS / run / "log.jsonl"
         if p.exists():
             rows = [json.loads(line) for line in p.read_text().splitlines() if line.strip()]
             tests = [r for r in rows if "lesson_test_nats" in r]
             if tests:
                 summary["lessons"][run] = tests[-1]
-    for run in ["ec_mind", "ncm_tfm_20m", "ec_mind_20m", "ec_live", "ec_nofield_20m", "ec_nobody_20m", "ec_static_20m", "ncm_tfs_20m", "ncm_tf_20m", "ec16", "tf_hours", "tf_tokens", "ec0_20m", "ec1_20m", "ec4_20m", "ec16_20m", "tf_20m"]:
+    for run in ["ec_human_v3", "ec_human_full", "ec_human_6m", "ec_v2_full", "ec_mind", "ncm_tfm_20m", "ec_mind_20m", "ec_live", "ec_nofield_20m", "ec_nobody_20m", "ec_static_20m", "ncm_tfs_20m", "ncm_tf_20m", "ec16", "tf_hours", "tf_tokens", "ec0_20m", "ec1_20m", "ec4_20m", "ec16_20m", "tf_20m"]:
         c = curve(run)
         if c:
             # held-out nats a piece -> bits a byte (the same pieces for every one of our runs)

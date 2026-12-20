@@ -1,0 +1,4231 @@
+{
+ "models": [
+  {
+   "name": "ec_human_v3_ncm",
+   "label": "Human-Scaled Embodied Connectome v3 + NCM Polish (129 M tok, matched to TF)",
+   "kind": "embodied_connectome",
+   "parameters": {
+    "total": 307953618,
+    "plan_synapses": 5106090,
+    "pattern": 2533760,
+    "body": 78460482,
+    "outside_pattern": 305419858
+   },
+   "training": {
+    "gpu_hours": 3.5536980904473197,
+    "energy_kwh": 0.4899267957835364,
+    "pflops": 68.1703782042072,
+    "tokens": 14990624,
+    "settings": {
+     "name": "ec_human_v3_ncm",
+     "codec": "codec",
+     "density": 2.0,
+     "compartments": 128,
+     "network": "connectome",
+     "width": 1024,
+     "hops": 10,
+     "rank": 192,
+     "d_attn": 768,
+     "heads": 12,
+     "entry": 768,
+     "pattern_hops": "3,7",
+     "winners": 0.05,
+     "claws": 6,
+     "tokens": 15000000.0,
+     "hours": 0,
+     "target_nats": 0.0,
+     "patience": 0,
+     "min_delta": 0.005,
+     "cooldown_frac": 0.12,
+     "min_cooldown": 100,
+     "cooldown_steps": 0,
+     "warmup": 200,
+     "max_tokens": 0,
+     "max_hours": 0,
+     "from_stable": "",
+     "from_weights": "/home/ire/code/embodiedconnectome/runs/ec_human_v3/final.pt",
+     "corrupt": 0.25,
+     "snapshots": "",
+     "branch_from": "",
+     "branch_step": 0,
+     "stop_after": 0,
+     "micro": 4,
+     "accumulate": 8,
+     "ncm_thoughts": 6,
+     "negatives": 2,
+     "ncm_weight": 1.2,
+     "rationale_weight": 0.25,
+     "full": 0.92,
+     "rate": 0.00015,
+     "weight_decay": 0.1,
+     "checkpoint": true,
+     "compile": true,
+     "val_every": 250,
+     "lessons": "data/lessons/life_0.rvml,data/lessons/life_10.rvml,data/lessons/life_11.rvml,data/lessons/life_12.rvml,data/lessons/life_13.rvml,data/lessons/life_14.rvml,data/lessons/life_15.rvml,data/lessons/life_16.rvml,data/lessons/life_17.rvml,data/lessons/life_18.rvml,data/lessons/life_19.rvml,data/lessons/life_1.rvml,data/lessons/life_2.rvml,data/lessons/life_3.rvml,data/lessons/life_4.rvml,data/lessons/life_5.rvml,data/lessons/life_6.rvml,data/lessons/life_7.rvml,data/lessons/life_8.rvml,data/lessons/life_9.rvml,/home/ire/code/games/lostvale/external/mind-work/lessons_0.rvml,/home/ire/code/games/lostvale/external/mind-work/lessons_1.rvml,/home/ire/code/games/lostvale/external/mind-work/lessons_2.rvml,/home/ire/code/games/lostvale/external/mind-work/lessons_3.rvml,/home/ire/code/games/lostvale/external/mind-work/lessons_4.rvml",
+     "lesson_test": "data/lessons/life_test.rvml",
+     "lesson_share": 0.125,
+     "lesson_batch": 4,
+     "static": false,
+     "no_body": false,
+     "no_field": false,
+     "fly_geometry": false,
+     "cortical_rank": 640,
+     "base_tokens": 114129312,
+     "total_tokens": 15000000.0
+    }
+   },
+   "bits_per_byte": 1.2789703954589675,
+   "lambada_nats_per_word": 6.864320273167906,
+   "tasks": {
+    "pattern_letters": {
+     "items": 188,
+     "accuracy": 0.4521276595744681,
+     "accuracy_raw": 0.4521276595744681,
+     "accuracy_norm": 0.4521276595744681,
+     "rationale_weight": 0.0,
+     "accuracy_with_rationale": 0.4521276595744681,
+     "accuracy_rationale_only": 0.26063829787234044
+    },
+    "pattern_numbers": {
+     "items": 188,
+     "accuracy": 0.4148936170212766,
+     "accuracy_raw": 0.4148936170212766,
+     "accuracy_norm": 0.4308510638297872,
+     "rationale_weight": 1.0,
+     "accuracy_with_rationale": 0.3723404255319149,
+     "accuracy_rationale_only": 0.19680851063829788
+    },
+    "pattern_motifs": {
+     "items": 188,
+     "accuracy": 0.8138297872340425,
+     "accuracy_raw": 0.8138297872340425,
+     "accuracy_norm": 0.8138297872340425,
+     "rationale_weight": 0.3,
+     "accuracy_with_rationale": 0.8031914893617021,
+     "accuracy_rationale_only": 0.2393617021276596
+    },
+    "pattern_induction": {
+     "items": 188,
+     "accuracy": 0.9148936170212766,
+     "accuracy_raw": 0.9148936170212766,
+     "accuracy_norm": 0.9308510638297872,
+     "rationale_weight": 0.0,
+     "accuracy_with_rationale": 0.9148936170212766,
+     "accuracy_rationale_only": 0.2553191489361702
+    },
+    "pattern_analogy": {
+     "items": 188,
+     "accuracy": 0.2553191489361702,
+     "accuracy_raw": 0.2553191489361702,
+     "accuracy_norm": 0.3829787234042553,
+     "rationale_weight": 10.0,
+     "accuracy_with_rationale": 0.3351063829787234,
+     "accuracy_rationale_only": 0.28191489361702127
+    },
+    "blimp": {
+     "items": 50250,
+     "accuracy": 0.6924577114427861,
+     "accuracy_raw": 0.6924577114427861,
+     "accuracy_norm": 0.6661890547263681,
+     "rationale_weight": 0.0,
+     "accuracy_with_rationale": 0.6924577114427861,
+     "accuracy_rationale_only": 1.0
+    },
+    "corpus_near_miss": {
+     "items": 750,
+     "accuracy": 0.772,
+     "accuracy_raw": 0.772,
+     "accuracy_norm": 0.8186666666666667,
+     "rationale_weight": 0.3,
+     "accuracy_with_rationale": 0.7733333333333333,
+     "accuracy_rationale_only": 0.21066666666666667
+    },
+    "arc_easy": {
+     "items": 1782,
+     "accuracy": 0.3445566778900112,
+     "accuracy_raw": 0.36195286195286197,
+     "accuracy_norm": 0.3445566778900112,
+     "rationale_weight": 0.03,
+     "accuracy_with_rationale": 0.34118967452300786,
+     "accuracy_rationale_only": 0.2547699214365881
+    },
+    "arc_challenge": {
+     "items": 879,
+     "accuracy": 0.22525597269624573,
+     "accuracy_raw": 0.15244596131968147,
+     "accuracy_norm": 0.22525597269624573,
+     "rationale_weight": 3.0,
+     "accuracy_with_rationale": 0.21046643913538113,
+     "accuracy_rationale_only": 0.20932878270762229
+    },
+    "piqa": {
+     "items": 1379,
+     "accuracy": 0.5511240029006527,
+     "accuracy_raw": 0.5525743292240755,
+     "accuracy_norm": 0.5511240029006527,
+     "rationale_weight": 0.0,
+     "accuracy_with_rationale": 0.5511240029006527,
+     "accuracy_rationale_only": 0.4887599709934735
+    },
+    "hellaswag": {
+     "items": 7532,
+     "accuracy": 0.2711099309612321,
+     "accuracy_raw": 0.26155071694105153,
+     "accuracy_norm": 0.2711099309612321,
+     "rationale_weight": 0.3,
+     "accuracy_with_rationale": 0.2539830058417419,
+     "accuracy_rationale_only": 0.2521242697822623
+    },
+    "winogrande": {
+     "items": 951,
+     "accuracy": 0.49737118822292326,
+     "accuracy_raw": 0.49737118822292326,
+     "accuracy_norm": 0.49737118822292326,
+     "rationale_weight": 1.0,
+     "accuracy_with_rationale": 0.5057833859095688,
+     "accuracy_rationale_only": 0.5257623554153522
+    },
+    "sciq": {
+     "items": 750,
+     "accuracy": 0.5053333333333333,
+     "accuracy_raw": 0.5053333333333333,
+     "accuracy_norm": 0.5093333333333333,
+     "rationale_weight": 0.1,
+     "accuracy_with_rationale": 0.5,
+     "accuracy_rationale_only": 0.25866666666666666
+    },
+    "openbookqa": {
+     "items": 375,
+     "accuracy": 0.22666666666666666,
+     "accuracy_raw": 0.13333333333333333,
+     "accuracy_norm": 0.22666666666666666,
+     "rationale_weight": 0.3,
+     "accuracy_with_rationale": 0.21333333333333335,
+     "accuracy_rationale_only": 0.21066666666666667
+    }
+   },
+   "groups": {
+    "pattern": {
+     "accuracy": 0.5702127659574467,
+     "above_chance": 0.42695035460992903
+    },
+    "discrimination": {
+     "accuracy": 0.7322288557213931,
+     "above_chance": 0.5404577114427862
+    },
+    "reasoning": {
+     "accuracy": 0.3744882532387236,
+     "above_chance": 0.07536483204435293
+    }
+   },
+   "creativity": null,
+   "creativity_breaches": {
+    "plain": 0.0,
+    "creative": 0.64,
+    "very_creative": 0.8404166666666667
+   },
+   "groups_with_rationale": {
+    "pattern": {
+     "accuracy": 0.575531914893617,
+     "above_chance": 0.43404255319148943
+    },
+    "discrimination": {
+     "accuracy": 0.7328955223880598,
+     "above_chance": 0.5413466003316749
+    },
+    "reasoning": {
+     "accuracy": 0.3679828345205265,
+     "above_chance": 0.06749210210453267
+    }
+   },
+   "groups_rationale_only": {
+    "pattern": {
+     "accuracy": 0.24680851063829787,
+     "above_chance": -0.004255319148936169
+    },
+    "discrimination": {
+     "accuracy": 0.6053333333333333,
+     "above_chance": 0.4737777777777778
+    },
+    "reasoning": {
+     "accuracy": 0.3142969476669474,
+     "above_chance": -0.00812575297656293
+    }
+   },
+   "pattern": {
+    "density": 2.0,
+    "claws": 6,
+    "winners": 0.05,
+    "cells": 1.0,
+    "creativity": 0.5,
+    "rationale": 5,
+    "compartments": 128,
+    "pattern_hops": [
+     3,
+     7
+    ]
+   }
+  },
+  {
+   "name": "ec_human_v3",
+   "label": "Human-Scaled Embodied Connectome v3 (114 M tok, 1.45 kg human 3D + Ragnavoxel)",
+   "kind": "embodied_connectome",
+   "parameters": {
+    "total": 307953618,
+    "plan_synapses": 5106090,
+    "pattern": 2533760,
+    "body": 78460482,
+    "outside_pattern": 305419858
+   },
+   "training": {
+    "gpu_hours": 19.53489239619838,
+    "energy_kwh": 2.729708707985629,
+    "pflops": 383.6590092167653,
+    "tokens": 114129312,
+    "settings": {
+     "name": "ec_human_v3",
+     "codec": "codec",
+     "density": 2.0,
+     "compartments": 128,
+     "network": "connectome",
+     "width": 1024,
+     "hops": 10,
+     "rank": 192,
+     "d_attn": 768,
+     "heads": 12,
+     "entry": 768,
+     "pattern_hops": "3,7",
+     "winners": 0.05,
+     "claws": 6,
+     "tokens": 0,
+     "hours": 0,
+     "target_nats": 3.6,
+     "patience": 8,
+     "min_delta": 0.005,
+     "cooldown_frac": 0.12,
+     "min_cooldown": 100,
+     "cooldown_steps": 0,
+     "warmup": 200,
+     "max_tokens": 0,
+     "max_hours": 0,
+     "from_stable": "",
+     "snapshots": "",
+     "branch_from": "",
+     "branch_step": 0,
+     "stop_after": 0,
+     "micro": 4,
+     "accumulate": 8,
+     "ncm_thoughts": 2,
+     "negatives": 2,
+     "ncm_weight": 0.35,
+     "rationale_weight": 0.25,
+     "full": 0.92,
+     "rate": 0.0006,
+     "weight_decay": 0.1,
+     "checkpoint": true,
+     "compile": true,
+     "val_every": 250,
+     "lessons": "data/lessons/life_0.rvml,data/lessons/life_10.rvml,data/lessons/life_11.rvml,data/lessons/life_12.rvml,data/lessons/life_13.rvml,data/lessons/life_14.rvml,data/lessons/life_15.rvml,data/lessons/life_16.rvml,data/lessons/life_17.rvml,data/lessons/life_18.rvml,data/lessons/life_19.rvml,data/lessons/life_1.rvml,data/lessons/life_2.rvml,data/lessons/life_3.rvml,data/lessons/life_4.rvml,data/lessons/life_5.rvml,data/lessons/life_6.rvml,data/lessons/life_7.rvml,data/lessons/life_8.rvml,data/lessons/life_9.rvml,/home/ire/code/games/lostvale/external/mind-work/lessons_0.rvml,/home/ire/code/games/lostvale/external/mind-work/lessons_1.rvml,/home/ire/code/games/lostvale/external/mind-work/lessons_2.rvml,/home/ire/code/games/lostvale/external/mind-work/lessons_3.rvml,/home/ire/code/games/lostvale/external/mind-work/lessons_4.rvml",
+     "lesson_test": "data/lessons/life_test.rvml",
+     "lesson_share": 0.125,
+     "lesson_batch": 4,
+     "static": false,
+     "no_body": false,
+     "no_field": false,
+     "fly_geometry": false,
+     "cortical_rank": 640
+    }
+   },
+   "bits_per_byte": 1.2910082604911481,
+   "lambada_nats_per_word": 6.970239921914449,
+   "tasks": {
+    "pattern_letters": {
+     "items": 188,
+     "accuracy": 0.4574468085106383,
+     "accuracy_raw": 0.4574468085106383,
+     "accuracy_norm": 0.4574468085106383,
+     "rationale_weight": 1.0,
+     "accuracy_with_rationale": 0.4308510638297872,
+     "accuracy_rationale_only": 0.2553191489361702
+    },
+    "pattern_numbers": {
+     "items": 188,
+     "accuracy": 0.40425531914893614,
+     "accuracy_raw": 0.40425531914893614,
+     "accuracy_norm": 0.425531914893617,
+     "rationale_weight": 10.0,
+     "accuracy_with_rationale": 0.2553191489361702,
+     "accuracy_rationale_only": 0.22340425531914893
+    },
+    "pattern_motifs": {
+     "items": 188,
+     "accuracy": 0.8563829787234043,
+     "accuracy_raw": 0.8563829787234043,
+     "accuracy_norm": 0.8457446808510638,
+     "rationale_weight": 0.3,
+     "accuracy_with_rationale": 0.8563829787234043,
+     "accuracy_rationale_only": 0.2925531914893617
+    },
+    "pattern_induction": {
+     "items": 188,
+     "accuracy": 0.9308510638297872,
+     "accuracy_raw": 0.9308510638297872,
+     "accuracy_norm": 0.9095744680851063,
+     "rationale_weight": 0.3,
+     "accuracy_with_rationale": 0.9308510638297872,
+     "accuracy_rationale_only": 0.23404255319148937
+    },
+    "pattern_analogy": {
+     "items": 188,
+     "accuracy": 0.2712765957446808,
+     "accuracy_raw": 0.2712765957446808,
+     "accuracy_norm": 0.40425531914893614,
+     "rationale_weight": 0.0,
+     "accuracy_with_rationale": 0.2712765957446808,
+     "accuracy_rationale_only": 0.2127659574468085
+    },
+    "blimp": {
+     "items": 50250,
+     "accuracy": 0.683681592039801,
+     "accuracy_raw": 0.683681592039801,
+     "accuracy_norm": 0.656955223880597,
+     "rationale_weight": 0.0,
+     "accuracy_with_rationale": 0.683681592039801,
+     "accuracy_rationale_only": 1.0
+    },
+    "corpus_near_miss": {
+     "items": 750,
+     "accuracy": 0.7626666666666667,
+     "accuracy_raw": 0.7626666666666667,
+     "accuracy_norm": 0.8213333333333334,
+     "rationale_weight": 0.0,
+     "accuracy_with_rationale": 0.7626666666666667,
+     "accuracy_rationale_only": 0.216
+    },
+    "arc_easy": {
+     "items": 1782,
+     "accuracy": 0.3378226711560045,
+     "accuracy_raw": 0.35129068462401797,
+     "accuracy_norm": 0.3378226711560045,
+     "rationale_weight": 0.03,
+     "accuracy_with_rationale": 0.3333333333333333,
+     "accuracy_rationale_only": 0.26374859708193044
+    },
+    "arc_challenge": {
+     "items": 879,
+     "accuracy": 0.20932878270762229,
+     "accuracy_raw": 0.15699658703071673,
+     "accuracy_norm": 0.20932878270762229,
+     "rationale_weight": 10.0,
+     "accuracy_with_rationale": 0.21729237770193402,
+     "accuracy_rationale_only": 0.21956769055745165
+    },
+    "piqa": {
+     "items": 1379,
+     "accuracy": 0.5482233502538071,
+     "accuracy_raw": 0.5496736765772299,
+     "accuracy_norm": 0.5482233502538071,
+     "rationale_weight": 0.0,
+     "accuracy_with_rationale": 0.5482233502538071,
+     "accuracy_rationale_only": 0.48295866569978246
+    },
+    "hellaswag": {
+     "items": 7532,
+     "accuracy": 0.272437599575146,
+     "accuracy_raw": 0.2631439192777483,
+     "accuracy_norm": 0.272437599575146,
+     "rationale_weight": 0.0,
+     "accuracy_with_rationale": 0.272437599575146,
+     "accuracy_rationale_only": 0.24867233138608602
+    },
+    "winogrande": {
+     "items": 951,
+     "accuracy": 0.5205047318611987,
+     "accuracy_raw": 0.5205047318611987,
+     "accuracy_norm": 0.5205047318611987,
+     "rationale_weight": 0.3,
+     "accuracy_with_rationale": 0.5152471083070452,
+     "accuracy_rationale_only": 0.5215562565720294
+    },
+    "sciq": {
+     "items": 750,
+     "accuracy": 0.5026666666666667,
+     "accuracy_raw": 0.5026666666666667,
+     "accuracy_norm": 0.496,
+     "rationale_weight": 0.0,
+     "accuracy_with_rationale": 0.5026666666666667,
+     "accuracy_rationale_only": 0.23066666666666666
+    },
+    "openbookqa": {
+     "items": 375,
+     "accuracy": 0.22666666666666666,
+     "accuracy_raw": 0.152,
+     "accuracy_norm": 0.22666666666666666,
+     "rationale_weight": 0.1,
+     "accuracy_with_rationale": 0.21866666666666668,
+     "accuracy_rationale_only": 0.19466666666666665
+    }
+   },
+   "groups": {
+    "pattern": {
+     "accuracy": 0.5840425531914895,
+     "above_chance": 0.4453900709219858
+    },
+    "discrimination": {
+     "accuracy": 0.7231741293532339,
+     "above_chance": 0.5254593698175787
+    },
+    "reasoning": {
+     "accuracy": 0.3739500669838732,
+     "above_chance": 0.07657419237040285
+    }
+   },
+   "creativity": null,
+   "creativity_breaches": {
+    "plain": 0.0,
+    "creative": 0.6308333333333334,
+    "very_creative": 0.845
+   },
+   "groups_with_rationale": {
+    "pattern": {
+     "accuracy": 0.548936170212766,
+     "above_chance": 0.39858156028368796
+    },
+    "discrimination": {
+     "accuracy": 0.7231741293532339,
+     "above_chance": 0.5254593698175787
+    },
+    "reasoning": {
+     "accuracy": 0.37255244321494274,
+     "above_chance": 0.07420996795905242
+    }
+   },
+   "groups_rationale_only": {
+    "pattern": {
+     "accuracy": 0.24361702127659574,
+     "above_chance": -0.008510638297872346
+    },
+    "discrimination": {
+     "accuracy": 0.608,
+     "above_chance": 0.47733333333333333
+    },
+    "reasoning": {
+     "accuracy": 0.3088338392329447,
+     "above_chance": -0.016362983663520143
+    }
+   },
+   "pattern": {
+    "density": 2.0,
+    "claws": 6,
+    "winners": 0.05,
+    "cells": 1.0,
+    "creativity": 0.5,
+    "rationale": 5,
+    "compartments": 128,
+    "pattern_hops": [
+     3,
+     7
+    ]
+   }
+  },
+  {
+   "name": "ec_live",
+   "label": "Embodied Connectome, living and embodied (old setup)",
+   "kind": "embodied_connectome",
+   "parameters": {
+    "total": 270387730,
+    "plan_synapses": 3063654,
+    "pattern": 169782732,
+    "outside_pattern": 100604998
+   },
+   "training": {
+    "gpu_hours": 14.896913787722587,
+    "energy_kwh": 2.1983635487843793,
+    "pflops": 608.3885560191345,
+    "tokens": 43352064,
+    "settings": {
+     "name": "ec_live",
+     "density": 16.0,
+     "network": "connectome",
+     "width": 1024,
+     "hops": 6,
+     "heads": 4,
+     "pattern_hops": "2,4",
+     "winners": 0.05,
+     "claws": 6,
+     "tokens": 0,
+     "hours": 14.66,
+     "snapshots": "2604",
+     "branch_from": "",
+     "branch_step": 0,
+     "stop_after": 0,
+     "micro": 1,
+     "accumulate": 16,
+     "negatives": 4,
+     "rationale_weight": 0.2,
+     "code_weight": 0.1,
+     "full": 0.75,
+     "rate": 0.0003,
+     "checkpoint": true,
+     "val_every": 250,
+     "lessons": "data/lessons/life_0.rvml,data/lessons/life_10.rvml,data/lessons/life_11.rvml,data/lessons/life_12.rvml,data/lessons/life_13.rvml,data/lessons/life_14.rvml,data/lessons/life_15.rvml,data/lessons/life_16.rvml,data/lessons/life_17.rvml,data/lessons/life_18.rvml,data/lessons/life_19.rvml,data/lessons/life_1.rvml,data/lessons/life_2.rvml,data/lessons/life_3.rvml,data/lessons/life_4.rvml,data/lessons/life_5.rvml,data/lessons/life_6.rvml,data/lessons/life_7.rvml,data/lessons/life_8.rvml,data/lessons/life_9.rvml,/home/ire/code/games/lostvale/external/mind-work/lessons_0.rvml,/home/ire/code/games/lostvale/external/mind-work/lessons_1.rvml,/home/ire/code/games/lostvale/external/mind-work/lessons_2.rvml,/home/ire/code/games/lostvale/external/mind-work/lessons_3.rvml,/home/ire/code/games/lostvale/external/mind-work/lessons_4.rvml",
+     "lesson_test": "data/lessons/life_test.rvml",
+     "lesson_share": 0.25,
+     "lesson_batch": 8,
+     "static": false,
+     "no_body": false,
+     "no_field": false,
+     "total_tokens": 43355025
+    }
+   },
+   "bits_per_byte": 1.7246363321731424,
+   "lambada_nats_per_word": 11.702363585676242,
+   "tasks": {
+    "pattern_letters": {
+     "items": 188,
+     "accuracy": 0.30851063829787234,
+     "accuracy_raw": 0.30851063829787234,
+     "accuracy_norm": 0.30851063829787234,
+     "rationale_weight": 0.0,
+     "accuracy_with_rationale": 0.30851063829787234,
+     "accuracy_rationale_only": 0.22340425531914893
+    },
+    "pattern_numbers": {
+     "items": 188,
+     "accuracy": 0.2765957446808511,
+     "accuracy_raw": 0.2765957446808511,
+     "accuracy_norm": 0.2872340425531915,
+     "rationale_weight": 0.1,
+     "accuracy_with_rationale": 0.2765957446808511,
+     "accuracy_rationale_only": 0.16489361702127658
+    },
+    "pattern_motifs": {
+     "items": 188,
+     "accuracy": 0.20212765957446807,
+     "accuracy_raw": 0.20212765957446807,
+     "accuracy_norm": 0.18085106382978725,
+     "rationale_weight": 0.0,
+     "accuracy_with_rationale": 0.20212765957446807,
+     "accuracy_rationale_only": 0.25
+    },
+    "pattern_induction": {
+     "items": 188,
+     "accuracy": 0.2127659574468085,
+     "accuracy_raw": 0.2127659574468085,
+     "accuracy_norm": 0.18617021276595744,
+     "rationale_weight": 10.0,
+     "accuracy_with_rationale": 0.2074468085106383,
+     "accuracy_rationale_only": 0.24468085106382978
+    },
+    "pattern_analogy": {
+     "items": 188,
+     "accuracy": 0.18617021276595744,
+     "accuracy_raw": 0.18617021276595744,
+     "accuracy_norm": 0.26063829787234044,
+     "rationale_weight": 10.0,
+     "accuracy_with_rationale": 0.2127659574468085,
+     "accuracy_rationale_only": 0.2872340425531915
+    },
+    "blimp": {
+     "items": 50250,
+     "accuracy": 0.5721592039800995,
+     "accuracy_raw": 0.5721592039800995,
+     "accuracy_norm": 0.5545273631840796,
+     "rationale_weight": 1.0,
+     "accuracy_with_rationale": 0.5722786069651741,
+     "accuracy_rationale_only": 0.518228855721393
+    },
+    "corpus_near_miss": {
+     "items": 750,
+     "accuracy": 0.5213333333333333,
+     "accuracy_raw": 0.5213333333333333,
+     "accuracy_norm": 0.5226666666666666,
+     "rationale_weight": 10.0,
+     "accuracy_with_rationale": 0.5306666666666666,
+     "accuracy_rationale_only": 0.23866666666666667
+    },
+    "arc_easy": {
+     "items": 1782,
+     "accuracy": 0.29124579124579125,
+     "accuracy_raw": 0.2833894500561167,
+     "accuracy_norm": 0.29124579124579125,
+     "rationale_weight": 1.0,
+     "accuracy_with_rationale": 0.2839506172839506,
+     "accuracy_rationale_only": 0.25140291806958476
+    },
+    "arc_challenge": {
+     "items": 879,
+     "accuracy": 0.22525597269624573,
+     "accuracy_raw": 0.18088737201365188,
+     "accuracy_norm": 0.22525597269624573,
+     "rationale_weight": 10.0,
+     "accuracy_with_rationale": 0.26507394766780434,
+     "accuracy_rationale_only": 0.2935153583617747
+    },
+    "piqa": {
+     "items": 1379,
+     "accuracy": 0.5221174764321972,
+     "accuracy_raw": 0.5445975344452502,
+     "accuracy_norm": 0.5221174764321972,
+     "rationale_weight": 1.0,
+     "accuracy_with_rationale": 0.5068890500362582,
+     "accuracy_rationale_only": 0.5061638868745467
+    },
+    "hellaswag": {
+     "items": 7532,
+     "accuracy": 0.2507966011683484,
+     "accuracy_raw": 0.2533191715347849,
+     "accuracy_norm": 0.2507966011683484,
+     "rationale_weight": 10.0,
+     "accuracy_with_rationale": 0.25624004248539567,
+     "accuracy_rationale_only": 0.25531067445565586
+    },
+    "winogrande": {
+     "items": 951,
+     "accuracy": 0.4879074658254469,
+     "accuracy_raw": 0.4879074658254469,
+     "accuracy_norm": 0.4879074658254469,
+     "rationale_weight": 10.0,
+     "accuracy_with_rationale": 0.49631966351209256,
+     "accuracy_rationale_only": 0.5215562565720294
+    },
+    "sciq": {
+     "items": 750,
+     "accuracy": 0.23466666666666666,
+     "accuracy_raw": 0.23466666666666666,
+     "accuracy_norm": 0.28933333333333333,
+     "rationale_weight": 0.0,
+     "accuracy_with_rationale": 0.23466666666666666,
+     "accuracy_rationale_only": 0.19333333333333333
+    },
+    "openbookqa": {
+     "items": 375,
+     "accuracy": 0.24,
+     "accuracy_raw": 0.128,
+     "accuracy_norm": 0.24,
+     "rationale_weight": 1.0,
+     "accuracy_with_rationale": 0.23733333333333334,
+     "accuracy_rationale_only": 0.376
+    }
+   },
+   "groups": {
+    "pattern": {
+     "accuracy": 0.2372340425531915,
+     "above_chance": -0.017021276595744685
+    },
+    "discrimination": {
+     "accuracy": 0.5467462686567164,
+     "above_chance": 0.25304809286898833
+    },
+    "reasoning": {
+     "accuracy": 0.32171285343352807,
+     "above_chance": 0.00133379907876537
+    }
+   },
+   "creativity": null,
+   "creativity_breaches": null,
+   "groups_with_rationale": {
+    "pattern": {
+     "accuracy": 0.2414893617021277,
+     "above_chance": -0.011347517730496453
+    },
+    "discrimination": {
+     "accuracy": 0.5514726368159204,
+     "above_chance": 0.2593897180762852
+    },
+    "reasoning": {
+     "accuracy": 0.3257819029979288,
+     "above_chance": 0.00611003385898604
+    }
+   },
+   "groups_rationale_only": {
+    "pattern": {
+     "accuracy": 0.23404255319148937,
+     "above_chance": -0.021276595744680847
+    },
+    "discrimination": {
+     "accuracy": 0.37844776119402984,
+     "above_chance": 0.010673300165837434
+    },
+    "reasoning": {
+     "accuracy": 0.3424689182381321,
+     "above_chance": 0.030693809407659596
+    }
+   },
+   "pattern": {
+    "density": 16.0,
+    "claws": 6,
+    "winners": 0.05,
+    "cells": 1.0,
+    "creativity": 0.5,
+    "rationale": 5,
+    "pattern_hops": [
+     2,
+     4
+    ]
+   }
+  },
+  {
+   "name": "ec16",
+   "label": "Embodied Connectome before its cells lived (old static hops)",
+   "kind": "embodied_connectome",
+   "parameters": {
+    "total": 225290308,
+    "plan_synapses": 3063654,
+    "pattern": 169782732,
+    "outside_pattern": 55507576
+   },
+   "training": {
+    "gpu_hours": 14.660246442622608,
+    "energy_kwh": 2.1237295632329607,
+    "pflops": 855.2374276408443,
+    "tokens": 101142528,
+    "settings": {
+     "name": "ec16",
+     "density": 16.0,
+     "pattern_hops": "2,4",
+     "winners": 0.05,
+     "claws": 6,
+     "tokens": 0,
+     "hours": 14.0,
+     "snapshots": "2604",
+     "branch_from": "",
+     "branch_step": 0,
+     "stop_after": 0,
+     "micro": 1,
+     "accumulate": 16,
+     "negatives": 4,
+     "rationale_weight": 0.2,
+     "full": 0.75,
+     "rate": 0.0003,
+     "checkpoint": false,
+     "val_every": 250,
+     "total_tokens": 101145230
+    }
+   },
+   "bits_per_byte": 3.317345877967123,
+   "lambada_nats_per_word": 23.433952495794077,
+   "tasks": {
+    "pattern_letters": {
+     "items": 188,
+     "accuracy": 0.26595744680851063,
+     "accuracy_raw": 0.26595744680851063,
+     "accuracy_norm": 0.26595744680851063,
+     "rationale_weight": 10.0,
+     "accuracy_with_rationale": 0.2765957446808511,
+     "accuracy_rationale_only": 0.21808510638297873
+    },
+    "pattern_numbers": {
+     "items": 188,
+     "accuracy": 0.25,
+     "accuracy_raw": 0.25,
+     "accuracy_norm": 0.25,
+     "rationale_weight": 0.0,
+     "accuracy_with_rationale": 0.25,
+     "accuracy_rationale_only": 0.2127659574468085
+    },
+    "pattern_motifs": {
+     "items": 188,
+     "accuracy": 0.22872340425531915,
+     "accuracy_raw": 0.22872340425531915,
+     "accuracy_norm": 0.21808510638297873,
+     "rationale_weight": 0.0,
+     "accuracy_with_rationale": 0.22872340425531915,
+     "accuracy_rationale_only": 0.23404255319148937
+    },
+    "pattern_induction": {
+     "items": 188,
+     "accuracy": 0.23404255319148937,
+     "accuracy_raw": 0.23404255319148937,
+     "accuracy_norm": 0.2127659574468085,
+     "rationale_weight": 3.0,
+     "accuracy_with_rationale": 0.22872340425531915,
+     "accuracy_rationale_only": 0.2127659574468085
+    },
+    "pattern_analogy": {
+     "items": 188,
+     "accuracy": 0.16489361702127658,
+     "accuracy_raw": 0.16489361702127658,
+     "accuracy_norm": 0.2074468085106383,
+     "rationale_weight": 0.0,
+     "accuracy_with_rationale": 0.16489361702127658,
+     "accuracy_rationale_only": 0.3351063829787234
+    },
+    "blimp": {
+     "items": 50250,
+     "accuracy": 0.5261492537313432,
+     "accuracy_raw": 0.5261492537313432,
+     "accuracy_norm": 0.511681592039801,
+     "rationale_weight": 0.03,
+     "accuracy_with_rationale": 0.5263482587064676,
+     "accuracy_rationale_only": 0.5092935323383084
+    },
+    "corpus_near_miss": {
+     "items": 750,
+     "accuracy": 0.3,
+     "accuracy_raw": 0.3,
+     "accuracy_norm": 0.2693333333333333,
+     "rationale_weight": 10.0,
+     "accuracy_with_rationale": 0.30133333333333334,
+     "accuracy_rationale_only": 0.20266666666666666
+    },
+    "arc_easy": {
+     "items": 1782,
+     "accuracy": 0.2738496071829405,
+     "accuracy_raw": 0.26936026936026936,
+     "accuracy_norm": 0.2738496071829405,
+     "rationale_weight": 0.1,
+     "accuracy_with_rationale": 0.27497194163860833,
+     "accuracy_rationale_only": 0.2536475869809203
+    },
+    "arc_challenge": {
+     "items": 879,
+     "accuracy": 0.2684869169510808,
+     "accuracy_raw": 0.20705346985210465,
+     "accuracy_norm": 0.2684869169510808,
+     "rationale_weight": 0.01,
+     "accuracy_with_rationale": 0.2707622298065984,
+     "accuracy_rationale_only": 0.26393629124004553
+    },
+    "piqa": {
+     "items": 1379,
+     "accuracy": 0.5039883973894126,
+     "accuracy_raw": 0.5119651921682379,
+     "accuracy_norm": 0.5039883973894126,
+     "rationale_weight": 0.01,
+     "accuracy_with_rationale": 0.5032632342277013,
+     "accuracy_rationale_only": 0.4655547498187092
+    },
+    "hellaswag": {
+     "items": 7532,
+     "accuracy": 0.2579660116834838,
+     "accuracy_raw": 0.2578332448220924,
+     "accuracy_norm": 0.2579660116834838,
+     "rationale_weight": 0.0,
+     "accuracy_with_rationale": 0.2579660116834838,
+     "accuracy_rationale_only": 0.23725438130642593
+    },
+    "winogrande": {
+     "items": 951,
+     "accuracy": 0.4784437434279706,
+     "accuracy_raw": 0.4784437434279706,
+     "accuracy_norm": 0.4784437434279706,
+     "rationale_weight": 0.0,
+     "accuracy_with_rationale": 0.4784437434279706,
+     "accuracy_rationale_only": 0.47213459516298634
+    },
+    "sciq": {
+     "items": 750,
+     "accuracy": 0.21466666666666667,
+     "accuracy_raw": 0.21466666666666667,
+     "accuracy_norm": 0.23466666666666666,
+     "rationale_weight": 0.3,
+     "accuracy_with_rationale": 0.21066666666666667,
+     "accuracy_rationale_only": 0.232
+    },
+    "openbookqa": {
+     "items": 375,
+     "accuracy": 0.216,
+     "accuracy_raw": 0.15466666666666667,
+     "accuracy_norm": 0.216,
+     "rationale_weight": 1.0,
+     "accuracy_with_rationale": 0.25333333333333335,
+     "accuracy_rationale_only": 0.3413333333333333
+    }
+   },
+   "groups": {
+    "pattern": {
+     "accuracy": 0.22872340425531915,
+     "above_chance": -0.028368794326241138
+    },
+    "discrimination": {
+     "accuracy": 0.41307462686567165,
+     "above_chance": 0.05948258706467657
+    },
+    "reasoning": {
+     "accuracy": 0.31620019190022214,
+     "above_chance": -0.008644302150429233
+    }
+   },
+   "creativity": null,
+   "creativity_breaches": {
+    "plain": 0.0,
+    "creative": 0.007083333333333333,
+    "very_creative": 0.08083333333333333
+   },
+   "groups_with_rationale": {
+    "pattern": {
+     "accuracy": 0.22978723404255322,
+     "above_chance": -0.02695035460992908
+    },
+    "discrimination": {
+     "accuracy": 0.4138407960199005,
+     "above_chance": 0.06057048092868985
+    },
+    "reasoning": {
+     "accuracy": 0.3213438801120518,
+     "above_chance": -0.0018551143595812675
+    }
+   },
+   "groups_rationale_only": {
+    "pattern": {
+     "accuracy": 0.24255319148936172,
+     "above_chance": -0.009929078014184387
+    },
+    "discrimination": {
+     "accuracy": 0.35598009950248755,
+     "above_chance": -0.02226202321724713
+    },
+    "reasoning": {
+     "accuracy": 0.32369441969177437,
+     "above_chance": -0.002913217079377445
+    }
+   },
+   "pattern": {
+    "density": 16.0,
+    "claws": 6,
+    "winners": 0.05,
+    "cells": 1.0,
+    "creativity": 0.5,
+    "rationale": 5,
+    "pattern_hops": [
+     2,
+     4
+    ]
+   }
+  },
+  {
+   "name": "tf_hours",
+   "label": "Transformer 219 M, same GPU hours as the Connectome",
+   "kind": "transformer",
+   "parameters": {
+    "total": 219186176,
+    "embedding": 16777216,
+    "non_embedding": 202408960
+   },
+   "training": {
+    "gpu_hours": 1.333519191013442,
+    "energy_kwh": 0.18863506155672113,
+    "pflops": 186.78793012615577,
+    "tokens": 132636416,
+    "settings": {
+     "name": "tf_hours",
+     "size": "param",
+     "tokens": 0,
+     "hours": 14.66,
+     "snapshots": "1228,6212",
+     "branch_from": "",
+     "branch_step": 0,
+     "stop_after": 0,
+     "micro": 16,
+     "accumulate": 2,
+     "rate": 0.0006,
+     "val_every": 250,
+     "total_tokens": 1617989106
+    }
+   },
+   "bits_per_byte": 1.2421678816847985,
+   "lambada_nats_per_word": 6.89346608024328,
+   "tasks": {
+    "pattern_letters": {
+     "items": 188,
+     "accuracy": 0.44148936170212766,
+     "accuracy_raw": 0.44148936170212766,
+     "accuracy_norm": 0.44148936170212766
+    },
+    "pattern_numbers": {
+     "items": 188,
+     "accuracy": 0.35106382978723405,
+     "accuracy_raw": 0.35106382978723405,
+     "accuracy_norm": 0.35106382978723405
+    },
+    "pattern_motifs": {
+     "items": 188,
+     "accuracy": 0.824468085106383,
+     "accuracy_raw": 0.824468085106383,
+     "accuracy_norm": 0.8138297872340425
+    },
+    "pattern_induction": {
+     "items": 188,
+     "accuracy": 0.925531914893617,
+     "accuracy_raw": 0.925531914893617,
+     "accuracy_norm": 0.9095744680851063
+    },
+    "pattern_analogy": {
+     "items": 188,
+     "accuracy": 0.4627659574468085,
+     "accuracy_raw": 0.4627659574468085,
+     "accuracy_norm": 0.5478723404255319
+    },
+    "blimp": {
+     "items": 50250,
+     "accuracy": 0.7179502487562189,
+     "accuracy_raw": 0.7179502487562189,
+     "accuracy_norm": 0.676179104477612
+    },
+    "corpus_near_miss": {
+     "items": 750,
+     "accuracy": 0.8106666666666666,
+     "accuracy_raw": 0.8106666666666666,
+     "accuracy_norm": 0.8453333333333334
+    },
+    "arc_easy": {
+     "items": 1782,
+     "accuracy": 0.3490460157126824,
+     "accuracy_raw": 0.35858585858585856,
+     "accuracy_norm": 0.3490460157126824
+    },
+    "arc_challenge": {
+     "items": 879,
+     "accuracy": 0.23777019340159272,
+     "accuracy_raw": 0.18088737201365188,
+     "accuracy_norm": 0.23777019340159272
+    },
+    "piqa": {
+     "items": 1379,
+     "accuracy": 0.5620014503263234,
+     "accuracy_raw": 0.5678027556200145,
+     "accuracy_norm": 0.5620014503263234
+    },
+    "hellaswag": {
+     "items": 7532,
+     "accuracy": 0.27124269782262345,
+     "accuracy_raw": 0.2691184280403611,
+     "accuracy_norm": 0.27124269782262345
+    },
+    "winogrande": {
+     "items": 951,
+     "accuracy": 0.5036803364879074,
+     "accuracy_raw": 0.5036803364879074,
+     "accuracy_norm": 0.5036803364879074
+    },
+    "sciq": {
+     "items": 750,
+     "accuracy": 0.5186666666666667,
+     "accuracy_raw": 0.5186666666666667,
+     "accuracy_norm": 0.49466666666666664
+    },
+    "openbookqa": {
+     "items": 375,
+     "accuracy": 0.23733333333333334,
+     "accuracy_raw": 0.16266666666666665,
+     "accuracy_norm": 0.23733333333333334
+    }
+   },
+   "groups": {
+    "pattern": {
+     "accuracy": 0.6010638297872342,
+     "above_chance": 0.46808510638297873
+    },
+    "discrimination": {
+     "accuracy": 0.7643084577114427,
+     "above_chance": 0.5917280265339967
+    },
+    "reasoning": {
+     "accuracy": 0.38282009910730425,
+     "above_chance": 0.08811077850633238
+    }
+   },
+   "creativity": null,
+   "creativity_breaches": null
+  },
+  {
+   "name": "SmolLM2-135M",
+   "label": "SmolLM2-135M (open, 2 T pieces)",
+   "kind": "open",
+   "parameters": {
+    "total": 134515008
+   },
+   "training": null,
+   "bits_per_byte": 0.9039816562450373,
+   "lambada_nats_per_word": 1.78136521953918,
+   "tasks": {
+    "pattern_letters": {
+     "items": 188,
+     "accuracy": 0.6968085106382979,
+     "accuracy_raw": 0.6968085106382979,
+     "accuracy_norm": 0.6968085106382979
+    },
+    "pattern_numbers": {
+     "items": 188,
+     "accuracy": 0.8297872340425532,
+     "accuracy_raw": 0.8297872340425532,
+     "accuracy_norm": 0.8297872340425532
+    },
+    "pattern_motifs": {
+     "items": 188,
+     "accuracy": 0.9361702127659575,
+     "accuracy_raw": 0.9361702127659575,
+     "accuracy_norm": 0.9042553191489362
+    },
+    "pattern_induction": {
+     "items": 188,
+     "accuracy": 0.9627659574468085,
+     "accuracy_raw": 0.9627659574468085,
+     "accuracy_norm": 0.9574468085106383
+    },
+    "pattern_analogy": {
+     "items": 188,
+     "accuracy": 0.8191489361702128,
+     "accuracy_raw": 0.8191489361702128,
+     "accuracy_norm": 0.8351063829787234
+    },
+    "blimp": {
+     "items": 50250,
+     "accuracy": 0.7949253731343283,
+     "accuracy_raw": 0.7949253731343283,
+     "accuracy_norm": 0.7600995024875622
+    },
+    "corpus_near_miss": {
+     "items": 750,
+     "accuracy": 0.956,
+     "accuracy_raw": 0.956,
+     "accuracy_norm": 0.9626666666666667
+    },
+    "arc_easy": {
+     "items": 1782,
+     "accuracy": 0.6273849607182941,
+     "accuracy_raw": 0.6318742985409652,
+     "accuracy_norm": 0.6273849607182941
+    },
+    "arc_challenge": {
+     "items": 879,
+     "accuracy": 0.2821387940841866,
+     "accuracy_raw": 0.26621160409556316,
+     "accuracy_norm": 0.2821387940841866
+    },
+    "piqa": {
+     "items": 1379,
+     "accuracy": 0.6845540246555475,
+     "accuracy_raw": 0.6722262509064539,
+     "accuracy_norm": 0.6845540246555475
+    },
+    "hellaswag": {
+     "items": 7532,
+     "accuracy": 0.43428040361125864,
+     "accuracy_raw": 0.35435475305363784,
+     "accuracy_norm": 0.43428040361125864
+    },
+    "winogrande": {
+     "items": 951,
+     "accuracy": 0.5068349106203995,
+     "accuracy_raw": 0.5068349106203995,
+     "accuracy_norm": 0.5068349106203995
+    },
+    "sciq": {
+     "items": 750,
+     "accuracy": 0.8373333333333334,
+     "accuracy_raw": 0.8373333333333334,
+     "accuracy_norm": 0.8466666666666667
+    },
+    "openbookqa": {
+     "items": 375,
+     "accuracy": 0.312,
+     "accuracy_raw": 0.25333333333333335,
+     "accuracy_norm": 0.312
+    }
+   },
+   "groups": {
+    "pattern": {
+     "accuracy": 0.848936170212766,
+     "above_chance": 0.7985815602836879
+    },
+    "discrimination": {
+     "accuracy": 0.8754626865671642,
+     "above_chance": 0.765592039800995
+    },
+    "reasoning": {
+     "accuracy": 0.5263609181461456,
+     "above_chance": 0.291470646602094
+    }
+   },
+   "creativity": null,
+   "creativity_breaches": null
+  },
+  {
+   "name": "SmolLM2-360M",
+   "label": "SmolLM2-360M (open, 4 T pieces)",
+   "kind": "open",
+   "parameters": {
+    "total": 361821120
+   },
+   "training": null,
+   "bits_per_byte": 0.8352136796251747,
+   "lambada_nats_per_word": 2.182946390835573,
+   "tasks": {
+    "pattern_letters": {
+     "items": 188,
+     "accuracy": 0.7074468085106383,
+     "accuracy_raw": 0.7074468085106383,
+     "accuracy_norm": 0.7074468085106383
+    },
+    "pattern_numbers": {
+     "items": 188,
+     "accuracy": 0.9148936170212766,
+     "accuracy_raw": 0.9148936170212766,
+     "accuracy_norm": 0.9148936170212766
+    },
+    "pattern_motifs": {
+     "items": 188,
+     "accuracy": 0.925531914893617,
+     "accuracy_raw": 0.925531914893617,
+     "accuracy_norm": 0.9148936170212766
+    },
+    "pattern_induction": {
+     "items": 188,
+     "accuracy": 0.973404255319149,
+     "accuracy_raw": 0.973404255319149,
+     "accuracy_norm": 0.973404255319149
+    },
+    "pattern_analogy": {
+     "items": 188,
+     "accuracy": 0.9680851063829787,
+     "accuracy_raw": 0.9680851063829787,
+     "accuracy_norm": 0.9680851063829787
+    },
+    "blimp": {
+     "items": 50250,
+     "accuracy": 0.8023681592039801,
+     "accuracy_raw": 0.8023681592039801,
+     "accuracy_norm": 0.763044776119403
+    },
+    "corpus_near_miss": {
+     "items": 750,
+     "accuracy": 0.9746666666666667,
+     "accuracy_raw": 0.9746666666666667,
+     "accuracy_norm": 0.9813333333333333
+    },
+    "arc_easy": {
+     "items": 1782,
+     "accuracy": 0.7171717171717171,
+     "accuracy_raw": 0.6936026936026936,
+     "accuracy_norm": 0.7171717171717171
+    },
+    "arc_challenge": {
+     "items": 879,
+     "accuracy": 0.36973833902161546,
+     "accuracy_raw": 0.32878270762229805,
+     "accuracy_norm": 0.36973833902161546
+    },
+    "piqa": {
+     "items": 1379,
+     "accuracy": 0.7244379985496737,
+     "accuracy_raw": 0.728788977519942,
+     "accuracy_norm": 0.7244379985496737
+    },
+    "hellaswag": {
+     "items": 7532,
+     "accuracy": 0.5585501858736059,
+     "accuracy_raw": 0.4349442379182156,
+     "accuracy_norm": 0.5585501858736059
+    },
+    "winogrande": {
+     "items": 951,
+     "accuracy": 0.5646687697160884,
+     "accuracy_raw": 0.5646687697160884,
+     "accuracy_norm": 0.5646687697160884
+    },
+    "sciq": {
+     "items": 750,
+     "accuracy": 0.9226666666666666,
+     "accuracy_raw": 0.9226666666666666,
+     "accuracy_norm": 0.9186666666666666
+    },
+    "openbookqa": {
+     "items": 375,
+     "accuracy": 0.33066666666666666,
+     "accuracy_raw": 0.24,
+     "accuracy_norm": 0.33066666666666666
+    }
+   },
+   "groups": {
+    "pattern": {
+     "accuracy": 0.897872340425532,
+     "above_chance": 0.8638297872340426
+    },
+    "discrimination": {
+     "accuracy": 0.8885174129353234,
+     "above_chance": 0.7854792703150912
+    },
+    "reasoning": {
+     "accuracy": 0.5982714776665762,
+     "above_chance": 0.396657852914079
+    }
+   },
+   "creativity": null,
+   "creativity_breaches": null
+  }
+ ],
+ "ablation": [],
+ "parts": [
+  {
+   "name": "abl_full_15m",
+   "label": "Full Human Embodied Connectome (15 M: living + human 3D + ephaptic + body)",
+   "bits_per_byte": 1.6219328624226306,
+   "groups": {
+    "pattern": {
+     "accuracy": 0.28085106382978725,
+     "above_chance": 0.04113475177304966
+    },
+    "discrimination": {
+     "accuracy": 0.600457711442786,
+     "above_chance": 0.34135986733001666
+    },
+    "reasoning": {
+     "accuracy": 0.3298148556223722,
+     "above_chance": 0.013334725352913817
+    }
+   },
+   "training": {
+    "gpu_hours": 2.601196445557806,
+    "energy_kwh": 0.36429659775544754,
+    "pflops": 50.39273303761008,
+    "tokens": 14990624,
+    "settings": {
+     "name": "abl_full_15m",
+     "codec": "codec",
+     "density": 2.0,
+     "compartments": 128,
+     "network": "connectome",
+     "width": 1024,
+     "hops": 10,
+     "rank": 192,
+     "d_attn": 768,
+     "heads": 12,
+     "entry": 768,
+     "pattern_hops": "3,7",
+     "winners": 0.05,
+     "claws": 6,
+     "tokens": 15000000.0,
+     "hours": 0,
+     "target_nats": 0.0,
+     "patience": 0,
+     "min_delta": 0.005,
+     "cooldown_frac": 0.12,
+     "min_cooldown": 100,
+     "cooldown_steps": 0,
+     "warmup": 200,
+     "max_tokens": 0,
+     "max_hours": 0,
+     "from_stable": "",
+     "from_weights": "",
+     "corrupt": 0.4,
+     "snapshots": "",
+     "branch_from": "",
+     "branch_step": 0,
+     "stop_after": 0,
+     "micro": 4,
+     "accumulate": 8,
+     "ncm_thoughts": 2,
+     "negatives": 2,
+     "ncm_weight": 0.35,
+     "rationale_weight": 0.25,
+     "full": 0.92,
+     "rate": 0.0006,
+     "weight_decay": 0.1,
+     "checkpoint": true,
+     "compile": true,
+     "val_every": 250,
+     "lessons": "data/lessons/life_0.rvml,data/lessons/life_10.rvml,data/lessons/life_11.rvml,data/lessons/life_12.rvml,data/lessons/life_13.rvml,data/lessons/life_14.rvml,data/lessons/life_15.rvml,data/lessons/life_16.rvml,data/lessons/life_17.rvml,data/lessons/life_18.rvml,data/lessons/life_19.rvml,data/lessons/life_1.rvml,data/lessons/life_2.rvml,data/lessons/life_3.rvml,data/lessons/life_4.rvml,data/lessons/life_5.rvml,data/lessons/life_6.rvml,data/lessons/life_7.rvml,data/lessons/life_8.rvml,data/lessons/life_9.rvml,/home/ire/code/games/lostvale/external/mind-work/lessons_0.rvml,/home/ire/code/games/lostvale/external/mind-work/lessons_1.rvml,/home/ire/code/games/lostvale/external/mind-work/lessons_2.rvml,/home/ire/code/games/lostvale/external/mind-work/lessons_3.rvml,/home/ire/code/games/lostvale/external/mind-work/lessons_4.rvml",
+     "lesson_test": "data/lessons/life_test.rvml",
+     "lesson_share": 0.125,
+     "lesson_batch": 4,
+     "static": false,
+     "no_body": false,
+     "no_field": false,
+     "fly_geometry": false,
+     "cortical_rank": 640,
+     "total_tokens": 15000000.0
+    }
+   },
+   "parameters": {
+    "total": 307953618,
+    "plan_synapses": 5106090,
+    "pattern": 2533760,
+    "body": 78460482,
+    "outside_pattern": 305419858
+   },
+   "tasks": {
+    "pattern_letters": {
+     "items": 188,
+     "accuracy": 0.26063829787234044,
+     "accuracy_raw": 0.26063829787234044,
+     "accuracy_norm": 0.26063829787234044,
+     "rationale_weight": 0.0,
+     "accuracy_with_rationale": 0.26063829787234044,
+     "accuracy_rationale_only": 0.2872340425531915
+    },
+    "pattern_numbers": {
+     "items": 188,
+     "accuracy": 0.30319148936170215,
+     "accuracy_raw": 0.30319148936170215,
+     "accuracy_norm": 0.2925531914893617,
+     "rationale_weight": 3.0,
+     "accuracy_with_rationale": 0.3404255319148936,
+     "accuracy_rationale_only": 0.2765957446808511
+    },
+    "pattern_motifs": {
+     "items": 188,
+     "accuracy": 0.39361702127659576,
+     "accuracy_raw": 0.39361702127659576,
+     "accuracy_norm": 0.3723404255319149,
+     "rationale_weight": 0.0,
+     "accuracy_with_rationale": 0.39361702127659576,
+     "accuracy_rationale_only": 0.30319148936170215
+    },
+    "pattern_induction": {
+     "items": 188,
+     "accuracy": 0.28191489361702127,
+     "accuracy_raw": 0.28191489361702127,
+     "accuracy_norm": 0.22872340425531915,
+     "rationale_weight": 10.0,
+     "accuracy_with_rationale": 0.22872340425531915,
+     "accuracy_rationale_only": 0.22340425531914893
+    },
+    "pattern_analogy": {
+     "items": 188,
+     "accuracy": 0.16489361702127658,
+     "accuracy_raw": 0.16489361702127658,
+     "accuracy_norm": 0.26595744680851063,
+     "rationale_weight": 0.0,
+     "accuracy_with_rationale": 0.16489361702127658,
+     "accuracy_rationale_only": 0.19148936170212766
+    },
+    "blimp": {
+     "items": 50250,
+     "accuracy": 0.6222487562189055,
+     "accuracy_raw": 0.6222487562189055,
+     "accuracy_norm": 0.582865671641791,
+     "rationale_weight": 0.0,
+     "accuracy_with_rationale": 0.6222487562189055,
+     "accuracy_rationale_only": 1.0
+    },
+    "corpus_near_miss": {
+     "items": 750,
+     "accuracy": 0.5786666666666667,
+     "accuracy_raw": 0.5786666666666667,
+     "accuracy_norm": 0.6226666666666667,
+     "rationale_weight": 3.0,
+     "accuracy_with_rationale": 0.5986666666666667,
+     "accuracy_rationale_only": 0.18
+    },
+    "arc_easy": {
+     "items": 1782,
+     "accuracy": 0.29741863075196406,
+     "accuracy_raw": 0.29292929292929293,
+     "accuracy_norm": 0.29741863075196406,
+     "rationale_weight": 0.3,
+     "accuracy_with_rationale": 0.2867564534231201,
+     "accuracy_rationale_only": 0.2615039281705948
+    },
+    "arc_challenge": {
+     "items": 879,
+     "accuracy": 0.23094425483503983,
+     "accuracy_raw": 0.1751990898748578,
+     "accuracy_norm": 0.23094425483503983,
+     "rationale_weight": 10.0,
+     "accuracy_with_rationale": 0.2241183162684869,
+     "accuracy_rationale_only": 0.2161547212741752
+    },
+    "piqa": {
+     "items": 1379,
+     "accuracy": 0.5315445975344453,
+     "accuracy_raw": 0.5482233502538071,
+     "accuracy_norm": 0.5315445975344453,
+     "rationale_weight": 0.3,
+     "accuracy_with_rationale": 0.5271936185641769,
+     "accuracy_rationale_only": 0.5068890500362582
+    },
+    "hellaswag": {
+     "items": 7532,
+     "accuracy": 0.2497344662772172,
+     "accuracy_raw": 0.25570897503983003,
+     "accuracy_norm": 0.2497344662772172,
+     "rationale_weight": 0.3,
+     "accuracy_with_rationale": 0.2502655337227828,
+     "accuracy_rationale_only": 0.25252257036643655
+    },
+    "winogrande": {
+     "items": 951,
+     "accuracy": 0.491062039957939,
+     "accuracy_raw": 0.491062039957939,
+     "accuracy_norm": 0.491062039957939,
+     "rationale_weight": 1.0,
+     "accuracy_with_rationale": 0.49631966351209256,
+     "accuracy_rationale_only": 0.5057833859095688
+    },
+    "sciq": {
+     "items": 750,
+     "accuracy": 0.2786666666666667,
+     "accuracy_raw": 0.2786666666666667,
+     "accuracy_norm": 0.30266666666666664,
+     "rationale_weight": 0.3,
+     "accuracy_with_rationale": 0.28933333333333333,
+     "accuracy_rationale_only": 0.236
+    },
+    "openbookqa": {
+     "items": 375,
+     "accuracy": 0.22933333333333333,
+     "accuracy_raw": 0.10666666666666667,
+     "accuracy_norm": 0.22933333333333333,
+     "rationale_weight": 0.0,
+     "accuracy_with_rationale": 0.22933333333333333,
+     "accuracy_rationale_only": 0.184
+    }
+   }
+  },
+  {
+   "name": "abl_nobody_15m",
+   "label": "- Ragnavoxel Body (15 M: living + human 3D + ephaptic, text-only)",
+   "bits_per_byte": 1.5357524337101502,
+   "groups": {
+    "pattern": {
+     "accuracy": 0.3595744680851064,
+     "above_chance": 0.14609929078014186
+    },
+    "discrimination": {
+     "accuracy": 0.6230746268656716,
+     "above_chance": 0.3657048092868988
+    },
+    "reasoning": {
+     "accuracy": 0.34721076585619054,
+     "above_chance": 0.03797618543873777
+    }
+   },
+   "training": {
+    "gpu_hours": 2.279827510714531,
+    "energy_kwh": 0.31676441627339536,
+    "pflops": 47.09800769640576,
+    "tokens": 14990624,
+    "settings": {
+     "name": "abl_nobody_15m",
+     "codec": "codec",
+     "density": 2.0,
+     "compartments": 128,
+     "network": "connectome",
+     "width": 1024,
+     "hops": 10,
+     "rank": 192,
+     "d_attn": 768,
+     "heads": 12,
+     "entry": 768,
+     "pattern_hops": "3,7",
+     "winners": 0.05,
+     "claws": 6,
+     "tokens": 15000000.0,
+     "hours": 0,
+     "target_nats": 0.0,
+     "patience": 0,
+     "min_delta": 0.005,
+     "cooldown_frac": 0.12,
+     "min_cooldown": 100,
+     "cooldown_steps": 0,
+     "warmup": 200,
+     "max_tokens": 0,
+     "max_hours": 0,
+     "from_stable": "",
+     "from_weights": "",
+     "corrupt": 0.4,
+     "snapshots": "",
+     "branch_from": "",
+     "branch_step": 0,
+     "stop_after": 0,
+     "micro": 4,
+     "accumulate": 8,
+     "ncm_thoughts": 2,
+     "negatives": 2,
+     "ncm_weight": 0.35,
+     "rationale_weight": 0.25,
+     "full": 0.92,
+     "rate": 0.0006,
+     "weight_decay": 0.1,
+     "checkpoint": true,
+     "compile": true,
+     "val_every": 250,
+     "lessons": "/home/ire/code/games/lostvale/external/mind-work/lessons_0.rvml,/home/ire/code/games/lostvale/external/mind-work/lessons_1.rvml,/home/ire/code/games/lostvale/external/mind-work/lessons_2.rvml,/home/ire/code/games/lostvale/external/mind-work/lessons_3.rvml,/home/ire/code/games/lostvale/external/mind-work/lessons_4.rvml",
+     "lesson_test": "/home/ire/code/games/lostvale/external/mind-work/lessons_test.rvml",
+     "lesson_share": 0.125,
+     "lesson_batch": 4,
+     "static": false,
+     "no_body": true,
+     "no_field": false,
+     "fly_geometry": false,
+     "cortical_rank": 640,
+     "total_tokens": 15000000.0
+    }
+   },
+   "parameters": {
+    "total": 229493136,
+    "plan_synapses": 5106090,
+    "pattern": 2533760,
+    "body": 0,
+    "outside_pattern": 226959376
+   },
+   "tasks": {
+    "pattern_letters": {
+     "items": 188,
+     "accuracy": 0.2872340425531915,
+     "accuracy_raw": 0.2872340425531915,
+     "accuracy_norm": 0.2872340425531915,
+     "rationale_weight": 0.0,
+     "accuracy_with_rationale": 0.2872340425531915,
+     "accuracy_rationale_only": 0.22340425531914893
+    },
+    "pattern_numbers": {
+     "items": 188,
+     "accuracy": 0.2553191489361702,
+     "accuracy_raw": 0.2553191489361702,
+     "accuracy_norm": 0.2553191489361702,
+     "rationale_weight": 1.0,
+     "accuracy_with_rationale": 0.2712765957446808,
+     "accuracy_rationale_only": 0.25
+    },
+    "pattern_motifs": {
+     "items": 188,
+     "accuracy": 0.5638297872340425,
+     "accuracy_raw": 0.5638297872340425,
+     "accuracy_norm": 0.5585106382978723,
+     "rationale_weight": 0.03,
+     "accuracy_with_rationale": 0.5638297872340425,
+     "accuracy_rationale_only": 0.30851063829787234
+    },
+    "pattern_induction": {
+     "items": 188,
+     "accuracy": 0.5053191489361702,
+     "accuracy_raw": 0.5053191489361702,
+     "accuracy_norm": 0.46808510638297873,
+     "rationale_weight": 0.03,
+     "accuracy_with_rationale": 0.5106382978723404,
+     "accuracy_rationale_only": 0.2553191489361702
+    },
+    "pattern_analogy": {
+     "items": 188,
+     "accuracy": 0.18617021276595744,
+     "accuracy_raw": 0.18617021276595744,
+     "accuracy_norm": 0.26595744680851063,
+     "rationale_weight": 0.3,
+     "accuracy_with_rationale": 0.18085106382978725,
+     "accuracy_rationale_only": 0.22872340425531915
+    },
+    "blimp": {
+     "items": 50250,
+     "accuracy": 0.6048159203980099,
+     "accuracy_raw": 0.6048159203980099,
+     "accuracy_norm": 0.5810149253731344,
+     "rationale_weight": 0.0,
+     "accuracy_with_rationale": 0.6048159203980099,
+     "accuracy_rationale_only": 1.0
+    },
+    "corpus_near_miss": {
+     "items": 750,
+     "accuracy": 0.6413333333333333,
+     "accuracy_raw": 0.6413333333333333,
+     "accuracy_norm": 0.6826666666666666,
+     "rationale_weight": 0.3,
+     "accuracy_with_rationale": 0.644,
+     "accuracy_rationale_only": 0.188
+    },
+    "arc_easy": {
+     "items": 1782,
+     "accuracy": 0.2957351290684624,
+     "accuracy_raw": 0.29741863075196406,
+     "accuracy_norm": 0.2957351290684624,
+     "rationale_weight": 0.03,
+     "accuracy_with_rationale": 0.29068462401795736,
+     "accuracy_rationale_only": 0.2362514029180696
+    },
+    "arc_challenge": {
+     "items": 879,
+     "accuracy": 0.2229806598407281,
+     "accuracy_raw": 0.1831626848691695,
+     "accuracy_norm": 0.2229806598407281,
+     "rationale_weight": 10.0,
+     "accuracy_with_rationale": 0.22070534698521047,
+     "accuracy_rationale_only": 0.21274175199089876
+    },
+    "piqa": {
+     "items": 1379,
+     "accuracy": 0.5351704133430022,
+     "accuracy_raw": 0.551849166062364,
+     "accuracy_norm": 0.5351704133430022,
+     "rationale_weight": 0.1,
+     "accuracy_with_rationale": 0.5286439448875997,
+     "accuracy_rationale_only": 0.49673676577229875
+    },
+    "hellaswag": {
+     "items": 7532,
+     "accuracy": 0.25929368029739774,
+     "accuracy_raw": 0.257700477960701,
+     "accuracy_norm": 0.25929368029739774,
+     "rationale_weight": 0.03,
+     "accuracy_with_rationale": 0.25942644715878915,
+     "accuracy_rationale_only": 0.2542485395645247
+    },
+    "winogrande": {
+     "items": 951,
+     "accuracy": 0.5026288117770767,
+     "accuracy_raw": 0.5026288117770767,
+     "accuracy_norm": 0.5026288117770767,
+     "rationale_weight": 10.0,
+     "accuracy_with_rationale": 0.5162986330178759,
+     "accuracy_rationale_only": 0.5488958990536278
+    },
+    "sciq": {
+     "items": 750,
+     "accuracy": 0.38,
+     "accuracy_raw": 0.38,
+     "accuracy_norm": 0.37333333333333335,
+     "rationale_weight": 3.0,
+     "accuracy_with_rationale": 0.368,
+     "accuracy_rationale_only": 0.264
+    },
+    "openbookqa": {
+     "items": 375,
+     "accuracy": 0.23466666666666666,
+     "accuracy_raw": 0.13066666666666665,
+     "accuracy_norm": 0.23466666666666666,
+     "rationale_weight": 0.03,
+     "accuracy_with_rationale": 0.24,
+     "accuracy_rationale_only": 0.192
+    }
+   }
+  },
+  {
+   "name": "abl_nofield_15m",
+   "label": "- 3D Human Ephaptic Field (15 M: living + human 3D, no field/body)",
+   "bits_per_byte": 1.5534906789830918,
+   "groups": {
+    "pattern": {
+     "accuracy": 0.27659574468085113,
+     "above_chance": 0.03546099290780143
+    },
+    "discrimination": {
+     "accuracy": 0.622457711442786,
+     "above_chance": 0.36758208955223876
+    },
+    "reasoning": {
+     "accuracy": 0.3391909612756506,
+     "above_chance": 0.026713323453649743
+    }
+   },
+   "training": {
+    "gpu_hours": 2.234565229283439,
+    "energy_kwh": 0.3003800344074103,
+    "pflops": 41.87461391177856,
+    "tokens": 14990624,
+    "settings": {
+     "name": "abl_nofield_15m",
+     "codec": "codec",
+     "density": 2.0,
+     "compartments": 128,
+     "network": "connectome",
+     "width": 1024,
+     "hops": 10,
+     "rank": 192,
+     "d_attn": 768,
+     "heads": 12,
+     "entry": 768,
+     "pattern_hops": "3,7",
+     "winners": 0.05,
+     "claws": 6,
+     "tokens": 15000000.0,
+     "hours": 0,
+     "target_nats": 0.0,
+     "patience": 0,
+     "min_delta": 0.005,
+     "cooldown_frac": 0.12,
+     "min_cooldown": 100,
+     "cooldown_steps": 0,
+     "warmup": 200,
+     "max_tokens": 0,
+     "max_hours": 0,
+     "from_stable": "",
+     "from_weights": "",
+     "corrupt": 0.4,
+     "snapshots": "",
+     "branch_from": "",
+     "branch_step": 0,
+     "stop_after": 0,
+     "micro": 4,
+     "accumulate": 8,
+     "ncm_thoughts": 2,
+     "negatives": 2,
+     "ncm_weight": 0.35,
+     "rationale_weight": 0.25,
+     "full": 0.92,
+     "rate": 0.0006,
+     "weight_decay": 0.1,
+     "checkpoint": true,
+     "compile": true,
+     "val_every": 250,
+     "lessons": "/home/ire/code/games/lostvale/external/mind-work/lessons_0.rvml,/home/ire/code/games/lostvale/external/mind-work/lessons_1.rvml,/home/ire/code/games/lostvale/external/mind-work/lessons_2.rvml,/home/ire/code/games/lostvale/external/mind-work/lessons_3.rvml,/home/ire/code/games/lostvale/external/mind-work/lessons_4.rvml",
+     "lesson_test": "/home/ire/code/games/lostvale/external/mind-work/lessons_test.rvml",
+     "lesson_share": 0.125,
+     "lesson_batch": 4,
+     "static": false,
+     "no_body": true,
+     "no_field": true,
+     "fly_geometry": false,
+     "cortical_rank": 640,
+     "total_tokens": 15000000.0
+    }
+   },
+   "parameters": {
+    "total": 229419036,
+    "plan_synapses": 5106090,
+    "pattern": 2533760,
+    "body": 0,
+    "outside_pattern": 226885276
+   },
+   "tasks": {
+    "pattern_letters": {
+     "items": 188,
+     "accuracy": 0.23404255319148937,
+     "accuracy_raw": 0.23404255319148937,
+     "accuracy_norm": 0.23404255319148937,
+     "rationale_weight": 0.0,
+     "accuracy_with_rationale": 0.23404255319148937,
+     "accuracy_rationale_only": 0.2978723404255319
+    },
+    "pattern_numbers": {
+     "items": 188,
+     "accuracy": 0.30319148936170215,
+     "accuracy_raw": 0.30319148936170215,
+     "accuracy_norm": 0.31382978723404253,
+     "rationale_weight": 10.0,
+     "accuracy_with_rationale": 0.324468085106383,
+     "accuracy_rationale_only": 0.2712765957446808
+    },
+    "pattern_motifs": {
+     "items": 188,
+     "accuracy": 0.4095744680851064,
+     "accuracy_raw": 0.4095744680851064,
+     "accuracy_norm": 0.40425531914893614,
+     "rationale_weight": 1.0,
+     "accuracy_with_rationale": 0.4095744680851064,
+     "accuracy_rationale_only": 0.30319148936170215
+    },
+    "pattern_induction": {
+     "items": 188,
+     "accuracy": 0.3191489361702128,
+     "accuracy_raw": 0.3191489361702128,
+     "accuracy_norm": 0.24468085106382978,
+     "rationale_weight": 1.0,
+     "accuracy_with_rationale": 0.31382978723404253,
+     "accuracy_rationale_only": 0.22340425531914893
+    },
+    "pattern_analogy": {
+     "items": 188,
+     "accuracy": 0.11702127659574468,
+     "accuracy_raw": 0.11702127659574468,
+     "accuracy_norm": 0.25,
+     "rationale_weight": 3.0,
+     "accuracy_with_rationale": 0.20212765957446807,
+     "accuracy_rationale_only": 0.28191489361702127
+    },
+    "blimp": {
+     "items": 50250,
+     "accuracy": 0.6129154228855721,
+     "accuracy_raw": 0.6129154228855721,
+     "accuracy_norm": 0.5889154228855722,
+     "rationale_weight": 0.0,
+     "accuracy_with_rationale": 0.6129154228855721,
+     "accuracy_rationale_only": 1.0
+    },
+    "corpus_near_miss": {
+     "items": 750,
+     "accuracy": 0.632,
+     "accuracy_raw": 0.632,
+     "accuracy_norm": 0.6773333333333333,
+     "rationale_weight": 10.0,
+     "accuracy_with_rationale": 0.6186666666666667,
+     "accuracy_rationale_only": 0.208
+    },
+    "arc_easy": {
+     "items": 1782,
+     "accuracy": 0.2895622895622896,
+     "accuracy_raw": 0.30920314253647585,
+     "accuracy_norm": 0.2895622895622896,
+     "rationale_weight": 0.1,
+     "accuracy_with_rationale": 0.2957351290684624,
+     "accuracy_rationale_only": 0.25757575757575757
+    },
+    "arc_challenge": {
+     "items": 879,
+     "accuracy": 0.2229806598407281,
+     "accuracy_raw": 0.16040955631399317,
+     "accuracy_norm": 0.2229806598407281,
+     "rationale_weight": 1.0,
+     "accuracy_with_rationale": 0.23094425483503983,
+     "accuracy_rationale_only": 0.23890784982935154
+    },
+    "piqa": {
+     "items": 1379,
+     "accuracy": 0.5344452501812907,
+     "accuracy_raw": 0.5503988397389412,
+     "accuracy_norm": 0.5344452501812907,
+     "rationale_weight": 3.0,
+     "accuracy_with_rationale": 0.5184916606236403,
+     "accuracy_rationale_only": 0.5105148658448151
+    },
+    "hellaswag": {
+     "items": 7532,
+     "accuracy": 0.25531067445565586,
+     "accuracy_raw": 0.2582315454062666,
+     "accuracy_norm": 0.25531067445565586,
+     "rationale_weight": 0.0,
+     "accuracy_with_rationale": 0.25531067445565586,
+     "accuracy_rationale_only": 0.24243228890069038
+    },
+    "winogrande": {
+     "items": 951,
+     "accuracy": 0.49737118822292326,
+     "accuracy_raw": 0.49737118822292326,
+     "accuracy_norm": 0.49737118822292326,
+     "rationale_weight": 0.0,
+     "accuracy_with_rationale": 0.49737118822292326,
+     "accuracy_rationale_only": 0.5173501577287066
+    },
+    "sciq": {
+     "items": 750,
+     "accuracy": 0.3293333333333333,
+     "accuracy_raw": 0.3293333333333333,
+     "accuracy_norm": 0.3426666666666667,
+     "rationale_weight": 0.1,
+     "accuracy_with_rationale": 0.3333333333333333,
+     "accuracy_rationale_only": 0.232
+    },
+    "openbookqa": {
+     "items": 375,
+     "accuracy": 0.24533333333333332,
+     "accuracy_raw": 0.12533333333333332,
+     "accuracy_norm": 0.24533333333333332,
+     "rationale_weight": 3.0,
+     "accuracy_with_rationale": 0.272,
+     "accuracy_rationale_only": 0.264
+    }
+   }
+  },
+  {
+   "name": "abl_flygeo_15m",
+   "label": "- Human Geometry & Cortical Expansion (15 M: raw 1x fly geometry, no body)",
+   "bits_per_byte": 1.5561216624576926,
+   "groups": {
+    "pattern": {
+     "accuracy": 0.30851063829787234,
+     "above_chance": 0.07801418439716312
+    },
+    "discrimination": {
+     "accuracy": 0.6278706467661692,
+     "above_chance": 0.3797412935323383
+    },
+    "reasoning": {
+     "accuracy": 0.33466314080460247,
+     "above_chance": 0.019992496963333967
+    }
+   },
+   "training": {
+    "gpu_hours": 1.9971839379602008,
+    "energy_kwh": 0.28450348884230514,
+    "pflops": 43.92712342728192,
+    "tokens": 14990624,
+    "settings": {
+     "name": "abl_flygeo_15m",
+     "codec": "codec",
+     "density": 2.0,
+     "compartments": 128,
+     "network": "connectome",
+     "width": 1024,
+     "hops": 10,
+     "rank": 192,
+     "d_attn": 768,
+     "heads": 12,
+     "entry": 768,
+     "pattern_hops": "3,7",
+     "winners": 0.05,
+     "claws": 6,
+     "tokens": 15000000.0,
+     "hours": 0,
+     "target_nats": 0.0,
+     "patience": 0,
+     "min_delta": 0.005,
+     "cooldown_frac": 0.12,
+     "min_cooldown": 100,
+     "cooldown_steps": 0,
+     "warmup": 200,
+     "max_tokens": 0,
+     "max_hours": 0,
+     "from_stable": "",
+     "from_weights": "",
+     "corrupt": 0.4,
+     "snapshots": "",
+     "branch_from": "",
+     "branch_step": 0,
+     "stop_after": 0,
+     "micro": 4,
+     "accumulate": 8,
+     "ncm_thoughts": 2,
+     "negatives": 2,
+     "ncm_weight": 0.35,
+     "rationale_weight": 0.25,
+     "full": 0.92,
+     "rate": 0.0006,
+     "weight_decay": 0.1,
+     "checkpoint": true,
+     "compile": true,
+     "val_every": 250,
+     "lessons": "/home/ire/code/games/lostvale/external/mind-work/lessons_0.rvml,/home/ire/code/games/lostvale/external/mind-work/lessons_1.rvml,/home/ire/code/games/lostvale/external/mind-work/lessons_2.rvml,/home/ire/code/games/lostvale/external/mind-work/lessons_3.rvml,/home/ire/code/games/lostvale/external/mind-work/lessons_4.rvml",
+     "lesson_test": "/home/ire/code/games/lostvale/external/mind-work/lessons_test.rvml",
+     "lesson_share": 0.125,
+     "lesson_batch": 4,
+     "static": false,
+     "no_body": true,
+     "no_field": false,
+     "fly_geometry": true,
+     "cortical_rank": 640,
+     "total_tokens": 15000000.0
+    }
+   },
+   "parameters": {
+    "total": 212219853,
+    "plan_synapses": 5106090,
+    "pattern": 2533760,
+    "body": 0,
+    "outside_pattern": 209686093
+   },
+   "tasks": {
+    "pattern_letters": {
+     "items": 188,
+     "accuracy": 0.2872340425531915,
+     "accuracy_raw": 0.2872340425531915,
+     "accuracy_norm": 0.2872340425531915,
+     "rationale_weight": 0.3,
+     "accuracy_with_rationale": 0.2978723404255319,
+     "accuracy_rationale_only": 0.23404255319148937
+    },
+    "pattern_numbers": {
+     "items": 188,
+     "accuracy": 0.2925531914893617,
+     "accuracy_raw": 0.2925531914893617,
+     "accuracy_norm": 0.2925531914893617,
+     "rationale_weight": 0.0,
+     "accuracy_with_rationale": 0.2925531914893617,
+     "accuracy_rationale_only": 0.2978723404255319
+    },
+    "pattern_motifs": {
+     "items": 188,
+     "accuracy": 0.4148936170212766,
+     "accuracy_raw": 0.4148936170212766,
+     "accuracy_norm": 0.40425531914893614,
+     "rationale_weight": 0.0,
+     "accuracy_with_rationale": 0.4148936170212766,
+     "accuracy_rationale_only": 0.2712765957446808
+    },
+    "pattern_induction": {
+     "items": 188,
+     "accuracy": 0.3617021276595745,
+     "accuracy_raw": 0.3617021276595745,
+     "accuracy_norm": 0.34574468085106386,
+     "rationale_weight": 0.3,
+     "accuracy_with_rationale": 0.3723404255319149,
+     "accuracy_rationale_only": 0.2765957446808511
+    },
+    "pattern_analogy": {
+     "items": 188,
+     "accuracy": 0.18617021276595744,
+     "accuracy_raw": 0.18617021276595744,
+     "accuracy_norm": 0.30319148936170215,
+     "rationale_weight": 10.0,
+     "accuracy_with_rationale": 0.2925531914893617,
+     "accuracy_rationale_only": 0.2978723404255319
+    },
+    "blimp": {
+     "items": 50250,
+     "accuracy": 0.6277412935323383,
+     "accuracy_raw": 0.6277412935323383,
+     "accuracy_norm": 0.5976915422885573,
+     "rationale_weight": 0.0,
+     "accuracy_with_rationale": 0.6277412935323383,
+     "accuracy_rationale_only": 1.0
+    },
+    "corpus_near_miss": {
+     "items": 750,
+     "accuracy": 0.628,
+     "accuracy_raw": 0.628,
+     "accuracy_norm": 0.6826666666666666,
+     "rationale_weight": 3.0,
+     "accuracy_with_rationale": 0.64,
+     "accuracy_rationale_only": 0.212
+    },
+    "arc_easy": {
+     "items": 1782,
+     "accuracy": 0.2940516273849607,
+     "accuracy_raw": 0.31369248035914704,
+     "accuracy_norm": 0.2940516273849607,
+     "rationale_weight": 0.3,
+     "accuracy_with_rationale": 0.2839506172839506,
+     "accuracy_rationale_only": 0.25869809203142535
+    },
+    "arc_challenge": {
+     "items": 879,
+     "accuracy": 0.22184300341296928,
+     "accuracy_raw": 0.16723549488054607,
+     "accuracy_norm": 0.22184300341296928,
+     "rationale_weight": 3.0,
+     "accuracy_with_rationale": 0.24004550625711035,
+     "accuracy_rationale_only": 0.23435722411831628
+    },
+    "piqa": {
+     "items": 1379,
+     "accuracy": 0.5293691080493111,
+     "accuracy_raw": 0.5453226976069616,
+     "accuracy_norm": 0.5293691080493111,
+     "rationale_weight": 0.0,
+     "accuracy_with_rationale": 0.5293691080493111,
+     "accuracy_rationale_only": 0.5068890500362582
+    },
+    "hellaswag": {
+     "items": 7532,
+     "accuracy": 0.25544344131704727,
+     "accuracy_raw": 0.26035581518852896,
+     "accuracy_norm": 0.25544344131704727,
+     "rationale_weight": 0.3,
+     "accuracy_with_rationale": 0.2529208709506107,
+     "accuracy_rationale_only": 0.25225703664365373
+    },
+    "winogrande": {
+     "items": 951,
+     "accuracy": 0.4952681388012618,
+     "accuracy_raw": 0.4952681388012618,
+     "accuracy_norm": 0.4952681388012618,
+     "rationale_weight": 3.0,
+     "accuracy_with_rationale": 0.5173501577287066,
+     "accuracy_rationale_only": 0.5120925341745531
+    },
+    "sciq": {
+     "items": 750,
+     "accuracy": 0.31466666666666665,
+     "accuracy_raw": 0.31466666666666665,
+     "accuracy_norm": 0.3426666666666667,
+     "rationale_weight": 3.0,
+     "accuracy_with_rationale": 0.30666666666666664,
+     "accuracy_rationale_only": 0.244
+    },
+    "openbookqa": {
+     "items": 375,
+     "accuracy": 0.232,
+     "accuracy_raw": 0.13866666666666666,
+     "accuracy_norm": 0.232,
+     "rationale_weight": 1.0,
+     "accuracy_with_rationale": 0.208,
+     "accuracy_rationale_only": 0.19466666666666665
+    }
+   }
+  },
+  {
+   "name": "abl_static_15m",
+   "label": "- Living Conductance Membranes (15 M: static RMSNorm+GELU hops, human cortex)",
+   "bits_per_byte": 1.4506711469331595,
+   "groups": {
+    "pattern": {
+     "accuracy": 0.5648936170212766,
+     "above_chance": 0.4198581560283688
+    },
+    "discrimination": {
+     "accuracy": 0.6737910447761194,
+     "above_chance": 0.44802653399668324
+    },
+    "reasoning": {
+     "accuracy": 0.3559133117687418,
+     "above_chance": 0.049786769463580786
+    }
+   },
+   "training": {
+    "gpu_hours": 1.4779089722368453,
+    "energy_kwh": 0.18349351190789648,
+    "pflops": 40.96023179348864,
+    "tokens": 14990624,
+    "settings": {
+     "name": "abl_static_15m",
+     "codec": "codec",
+     "density": 2.0,
+     "compartments": 128,
+     "network": "connectome",
+     "width": 1024,
+     "hops": 10,
+     "rank": 192,
+     "d_attn": 768,
+     "heads": 12,
+     "entry": 768,
+     "pattern_hops": "3,7",
+     "winners": 0.05,
+     "claws": 6,
+     "tokens": 15000000.0,
+     "hours": 0,
+     "target_nats": 0.0,
+     "patience": 0,
+     "min_delta": 0.005,
+     "cooldown_frac": 0.12,
+     "min_cooldown": 100,
+     "cooldown_steps": 0,
+     "warmup": 200,
+     "max_tokens": 0,
+     "max_hours": 0,
+     "from_stable": "",
+     "from_weights": "",
+     "corrupt": 0.4,
+     "snapshots": "",
+     "branch_from": "",
+     "branch_step": 0,
+     "stop_after": 0,
+     "micro": 4,
+     "accumulate": 8,
+     "ncm_thoughts": 2,
+     "negatives": 2,
+     "ncm_weight": 0.35,
+     "rationale_weight": 0.25,
+     "full": 0.92,
+     "rate": 0.0006,
+     "weight_decay": 0.1,
+     "checkpoint": true,
+     "compile": true,
+     "val_every": 250,
+     "lessons": "/home/ire/code/games/lostvale/external/mind-work/lessons_0.rvml,/home/ire/code/games/lostvale/external/mind-work/lessons_1.rvml,/home/ire/code/games/lostvale/external/mind-work/lessons_2.rvml,/home/ire/code/games/lostvale/external/mind-work/lessons_3.rvml,/home/ire/code/games/lostvale/external/mind-work/lessons_4.rvml",
+     "lesson_test": "/home/ire/code/games/lostvale/external/mind-work/lessons_test.rvml",
+     "lesson_share": 0.125,
+     "lesson_batch": 4,
+     "static": true,
+     "no_body": false,
+     "no_field": false,
+     "fly_geometry": false,
+     "cortical_rank": 640,
+     "total_tokens": 15000000.0
+    }
+   },
+   "parameters": {
+    "total": 229196736,
+    "plan_synapses": 5106090,
+    "pattern": 2533760,
+    "body": 0,
+    "outside_pattern": 226662976
+   },
+   "tasks": {
+    "pattern_letters": {
+     "items": 188,
+     "accuracy": 0.3829787234042553,
+     "accuracy_raw": 0.3829787234042553,
+     "accuracy_norm": 0.3829787234042553,
+     "rationale_weight": 0.0,
+     "accuracy_with_rationale": 0.3829787234042553,
+     "accuracy_rationale_only": 0.22872340425531915
+    },
+    "pattern_numbers": {
+     "items": 188,
+     "accuracy": 0.4148936170212766,
+     "accuracy_raw": 0.4148936170212766,
+     "accuracy_norm": 0.4148936170212766,
+     "rationale_weight": 0.0,
+     "accuracy_with_rationale": 0.4148936170212766,
+     "accuracy_rationale_only": 0.26063829787234044
+    },
+    "pattern_motifs": {
+     "items": 188,
+     "accuracy": 0.9202127659574468,
+     "accuracy_raw": 0.9202127659574468,
+     "accuracy_norm": 0.9042553191489362,
+     "rationale_weight": 0.0,
+     "accuracy_with_rationale": 0.9202127659574468,
+     "accuracy_rationale_only": 0.26063829787234044
+    },
+    "pattern_induction": {
+     "items": 188,
+     "accuracy": 0.9414893617021277,
+     "accuracy_raw": 0.9414893617021277,
+     "accuracy_norm": 0.925531914893617,
+     "rationale_weight": 0.0,
+     "accuracy_with_rationale": 0.9414893617021277,
+     "accuracy_rationale_only": 0.22872340425531915
+    },
+    "pattern_analogy": {
+     "items": 188,
+     "accuracy": 0.16489361702127658,
+     "accuracy_raw": 0.16489361702127658,
+     "accuracy_norm": 0.3829787234042553,
+     "rationale_weight": 10.0,
+     "accuracy_with_rationale": 0.3351063829787234,
+     "accuracy_rationale_only": 0.2925531914893617
+    },
+    "blimp": {
+     "items": 50250,
+     "accuracy": 0.6489154228855721,
+     "accuracy_raw": 0.6489154228855721,
+     "accuracy_norm": 0.6148258706467662,
+     "rationale_weight": 0.0,
+     "accuracy_with_rationale": 0.6489154228855721,
+     "accuracy_rationale_only": 1.0
+    },
+    "corpus_near_miss": {
+     "items": 750,
+     "accuracy": 0.6986666666666667,
+     "accuracy_raw": 0.6986666666666667,
+     "accuracy_norm": 0.7573333333333333,
+     "rationale_weight": 1.0,
+     "accuracy_with_rationale": 0.7053333333333334,
+     "accuracy_rationale_only": 0.208
+    },
+    "arc_easy": {
+     "items": 1782,
+     "accuracy": 0.3047138047138047,
+     "accuracy_raw": 0.3052749719416386,
+     "accuracy_norm": 0.3047138047138047,
+     "rationale_weight": 0.3,
+     "accuracy_with_rationale": 0.29068462401795736,
+     "accuracy_rationale_only": 0.25308641975308643
+    },
+    "arc_challenge": {
+     "items": 879,
+     "accuracy": 0.21729237770193402,
+     "accuracy_raw": 0.1695108077360637,
+     "accuracy_norm": 0.21729237770193402,
+     "rationale_weight": 10.0,
+     "accuracy_with_rationale": 0.2445961319681456,
+     "accuracy_rationale_only": 0.21274175199089876
+    },
+    "piqa": {
+     "items": 1379,
+     "accuracy": 0.5373459028281363,
+     "accuracy_raw": 0.5416968817984047,
+     "accuracy_norm": 0.5373459028281363,
+     "rationale_weight": 0.0,
+     "accuracy_with_rationale": 0.5373459028281363,
+     "accuracy_rationale_only": 0.5119651921682379
+    },
+    "hellaswag": {
+     "items": 7532,
+     "accuracy": 0.2627456186935741,
+     "accuracy_raw": 0.2624800849707913,
+     "accuracy_norm": 0.2627456186935741,
+     "rationale_weight": 0.0,
+     "accuracy_with_rationale": 0.2627456186935741,
+     "accuracy_rationale_only": 0.25318640467339354
+    },
+    "winogrande": {
+     "items": 951,
+     "accuracy": 0.5026288117770767,
+     "accuracy_raw": 0.5026288117770767,
+     "accuracy_norm": 0.5026288117770767,
+     "rationale_weight": 1.0,
+     "accuracy_with_rationale": 0.5110410094637224,
+     "accuracy_rationale_only": 0.4942166140904311
+    },
+    "sciq": {
+     "items": 750,
+     "accuracy": 0.42933333333333334,
+     "accuracy_raw": 0.42933333333333334,
+     "accuracy_norm": 0.4266666666666667,
+     "rationale_weight": 0.3,
+     "accuracy_with_rationale": 0.43733333333333335,
+     "accuracy_rationale_only": 0.252
+    },
+    "openbookqa": {
+     "items": 375,
+     "accuracy": 0.23733333333333334,
+     "accuracy_raw": 0.144,
+     "accuracy_norm": 0.23733333333333334,
+     "rationale_weight": 1.0,
+     "accuracy_with_rationale": 0.248,
+     "accuracy_rationale_only": 0.18933333333333333
+    }
+   }
+  },
+  {
+   "name": "tf_15m",
+   "label": "Pure Transformer 219 M (15 M matched tokens)",
+   "bits_per_byte": 1.5539537228899478,
+   "groups": {
+    "pattern": {
+     "accuracy": 0.27872340425531916,
+     "above_chance": 0.038297872340425546
+    },
+    "discrimination": {
+     "accuracy": 0.6286268656716418,
+     "above_chance": 0.38258706467661685
+    },
+    "reasoning": {
+     "accuracy": 0.33566732170221625,
+     "above_chance": 0.022864665037445688
+    }
+   },
+   "training": {
+    "gpu_hours": 0.15163903256257374,
+    "energy_kwh": 0.02181347745235033,
+    "pflops": 21.110851097329665,
+    "tokens": 14990624,
+    "settings": {
+     "name": "tf_15m",
+     "size": "param",
+     "tokens": 15000000.0,
+     "hours": 0,
+     "snapshots": "",
+     "branch_from": "",
+     "branch_step": 0,
+     "stop_after": 0,
+     "micro": 16,
+     "accumulate": 2,
+     "rate": 0.0006,
+     "val_every": 250,
+     "total_tokens": 15000000.0
+    }
+   },
+   "parameters": {
+    "total": 219186176,
+    "embedding": 16777216,
+    "non_embedding": 202408960
+   },
+   "tasks": {
+    "pattern_letters": {
+     "items": 188,
+     "accuracy": 0.26595744680851063,
+     "accuracy_raw": 0.26595744680851063,
+     "accuracy_norm": 0.26595744680851063
+    },
+    "pattern_numbers": {
+     "items": 188,
+     "accuracy": 0.35638297872340424,
+     "accuracy_raw": 0.35638297872340424,
+     "accuracy_norm": 0.35638297872340424
+    },
+    "pattern_motifs": {
+     "items": 188,
+     "accuracy": 0.3617021276595745,
+     "accuracy_raw": 0.3617021276595745,
+     "accuracy_norm": 0.3776595744680851
+    },
+    "pattern_induction": {
+     "items": 188,
+     "accuracy": 0.2393617021276596,
+     "accuracy_raw": 0.2393617021276596,
+     "accuracy_norm": 0.22340425531914893
+    },
+    "pattern_analogy": {
+     "items": 188,
+     "accuracy": 0.1702127659574468,
+     "accuracy_raw": 0.1702127659574468,
+     "accuracy_norm": 0.31382978723404253
+    },
+    "blimp": {
+     "items": 50250,
+     "accuracy": 0.6332537313432836,
+     "accuracy_raw": 0.6332537313432836,
+     "accuracy_norm": 0.6009154228855721
+    },
+    "corpus_near_miss": {
+     "items": 750,
+     "accuracy": 0.624,
+     "accuracy_raw": 0.624,
+     "accuracy_norm": 0.6773333333333333
+    },
+    "arc_easy": {
+     "items": 1782,
+     "accuracy": 0.29236812570145904,
+     "accuracy_raw": 0.29685746352413017,
+     "accuracy_norm": 0.29236812570145904
+    },
+    "arc_challenge": {
+     "items": 879,
+     "accuracy": 0.22525597269624573,
+     "accuracy_raw": 0.18088737201365188,
+     "accuracy_norm": 0.22525597269624573
+    },
+    "piqa": {
+     "items": 1379,
+     "accuracy": 0.5286439448875997,
+     "accuracy_raw": 0.5489485134155185,
+     "accuracy_norm": 0.5286439448875997
+    },
+    "hellaswag": {
+     "items": 7532,
+     "accuracy": 0.25531067445565586,
+     "accuracy_raw": 0.25955921402018056,
+     "accuracy_norm": 0.25531067445565586
+    },
+    "winogrande": {
+     "items": 951,
+     "accuracy": 0.5120925341745531,
+     "accuracy_raw": 0.5120925341745531,
+     "accuracy_norm": 0.5120925341745531
+    },
+    "sciq": {
+     "items": 750,
+     "accuracy": 0.29333333333333333,
+     "accuracy_raw": 0.29333333333333333,
+     "accuracy_norm": 0.30133333333333334
+    },
+    "openbookqa": {
+     "items": 375,
+     "accuracy": 0.24266666666666667,
+     "accuracy_raw": 0.152,
+     "accuracy_norm": 0.24266666666666667
+    }
+   }
+  }
+ ],
+ "lessons": {
+  "ec_human_v3_ncm": {
+   "step": 1151,
+   "val_nats": 3.7629392921443143,
+   "val_levels": [
+    5.374,
+    6.268,
+    6.343,
+    6.256,
+    6.188,
+    5.992,
+    5.567,
+    3.699
+   ],
+   "lesson_test_nats": 0.6540489392355084,
+   "lesson_test_code_ce": 0.49917697394266725,
+   "lesson_test_right": [
+    0.7109375,
+    0.74609375,
+    0.8307291883975267,
+    0.939453125,
+    0.9570312649011612,
+    0.9462890625,
+    0.9537760559469461,
+    0.9371744990348816,
+    0.8019140940159559
+   ],
+   "said_right": 0.9921875,
+   "effort_error": 0.0014699820494570304,
+   "motor_error": 0.09356759244110435,
+   "gpu_hours": 3.5536980904473197,
+   "energy_kwh": 0.4899267957835364,
+   "pflops": 68.1703782042072,
+   "tokens": 14990624,
+   "steps": 1151,
+   "time": 1797545878.635657
+  },
+  "ec_human_v3": {
+   "step": 8763,
+   "val_nats": 3.802340522337251,
+   "val_levels": [
+    5.648,
+    6.478,
+    6.554,
+    6.474,
+    6.306,
+    6.159,
+    5.728,
+    3.956
+   ],
+   "lesson_test_nats": 0.6971867196261883,
+   "lesson_test_code_ce": 0.5392392901703715,
+   "lesson_test_right": [
+    0.703125,
+    0.73828125,
+    0.8307291883975267,
+    0.93359375,
+    0.9244791828095913,
+    0.9326171875,
+    0.9492187593132257,
+    0.9267578367143869,
+    0.7971890065819025
+   ],
+   "said_right": 0.9921875,
+   "effort_error": 0.001678333599556936,
+   "motor_error": 0.08848259900696576,
+   "phase": "cooldown",
+   "best_val": 3.802340522337251,
+   "gpu_hours": 19.53489239619838,
+   "energy_kwh": 2.729708707985629,
+   "pflops": 383.6590092167653,
+   "tokens": 114129312,
+   "steps": 8763,
+   "time": 1797523606.074546
+  },
+  "ec_human_full": {
+   "step": 750,
+   "val_nats": 5.794947605079606,
+   "val_levels": [
+    6.472,
+    6.8,
+    6.756,
+    6.751,
+    6.688,
+    6.65,
+    6.299,
+    5.089
+   ],
+   "lesson_test_nats": 2.1251703277230263,
+   "lesson_test_code_ce": 2.053405422717333,
+   "lesson_test_right": [
+    0.640625,
+    0.53515625,
+    0.5937500232830644,
+    0.630859375,
+    0.42187501303851604,
+    0.6083984375,
+    0.6822916865348816,
+    0.6380208544433117,
+    0.5806582029908895
+   ],
+   "said_right": 0.9765625,
+   "effort_error": 0.004389685265778098,
+   "motor_error": 0.13608351442962885,
+   "phase": "stable",
+   "best_val": 5.794947605079606,
+   "gpu_hours": 1.290383327934477,
+   "energy_kwh": 0.1780168655288383,
+   "pflops": 26.324531492184,
+   "tokens": 9768000,
+   "steps": 750,
+   "time": 1797451843.556693
+  },
+  "abl_full_15m": {
+   "step": 1151,
+   "val_nats": 4.8016447101532025,
+   "val_levels": [
+    5.744,
+    6.495,
+    6.585,
+    6.591,
+    6.528,
+    6.4,
+    6.109,
+    4.646
+   ],
+   "lesson_test_nats": 1.2382163684815168,
+   "lesson_test_code_ce": 1.418698849156499,
+   "lesson_test_right": [
+    0.6484375,
+    0.6953125,
+    0.7213541846722364,
+    0.73828125,
+    0.658854192122817,
+    0.6953125,
+    0.7578125223517418,
+    0.6982422061264515,
+    0.7004530727863312
+   ],
+   "said_right": 0.9921875,
+   "effort_error": 0.0020678117725765333,
+   "motor_error": 0.10480430233292282,
+   "gpu_hours": 2.601196445557806,
+   "energy_kwh": 0.36429659775544754,
+   "pflops": 50.39273303761008,
+   "tokens": 14990624,
+   "steps": 1151,
+   "time": 1797581658.4999309
+  },
+  "ec_live": {
+   "step": 7056,
+   "val_nats": 5.120947099949044,
+   "val_levels": [
+    5.506913463274638,
+    6.737979123989741,
+    6.800961211323738,
+    6.799358944098155,
+    6.726000607013702,
+    6.53044739862283,
+    6.2439670860767365,
+    5.1969246963659925
+   ],
+   "lesson_test_nats": 0.001756187796672748,
+   "lesson_test_right": [
+    0.6171875,
+    0.615234375,
+    0.8828125186264515,
+    0.95703125,
+    0.9733073003590107,
+    0.97216796875,
+    0.9762369971722364,
+    0.3445638120174408
+   ],
+   "said_right": 0.99609375,
+   "effort_error": 0.001526771358840051,
+   "motor_error": 0.0922048989450559,
+   "gpu_hours": 14.896913787722587,
+   "energy_kwh": 2.1983635487843793,
+   "pflops": 608.3885560191345,
+   "tokens": 43352064,
+   "steps": 7056,
+   "time": 1797420413.60032
+  }
+ },
+ "curves": {
+  "ec_human_v3": [
+   {
+    "tokens": 3256000,
+    "gpu_hours": 0.602326592206955,
+    "pflops": 10.94542420452,
+    "val_nats": 6.000822503983735,
+    "bits_per_byte": 2.019326303297712
+   },
+   {
+    "tokens": 6512000,
+    "gpu_hours": 1.1741065697537527,
+    "pflops": 21.89084840904,
+    "val_nats": 5.458185776648099,
+    "bits_per_byte": 1.836724565633116
+   },
+   {
+    "tokens": 9768000,
+    "gpu_hours": 1.7279182567199072,
+    "pflops": 32.83627261356,
+    "val_nats": 5.20164596311954,
+    "bits_per_byte": 1.7503968009046305
+   },
+   {
+    "tokens": 13024000,
+    "gpu_hours": 2.283720008465979,
+    "pflops": 43.78169681808,
+    "val_nats": 5.019549199346462,
+    "bits_per_byte": 1.6891197368707827
+   },
+   {
+    "tokens": 16280000,
+    "gpu_hours": 2.8453318508466086,
+    "pflops": 54.7271210226,
+    "val_nats": 4.836624082624732,
+    "bits_per_byte": 1.6275639252324998
+   },
+   {
+    "tokens": 19536000,
+    "gpu_hours": 3.4021512432893117,
+    "pflops": 65.67254522712,
+    "val_nats": 4.663574554126429,
+    "bits_per_byte": 1.5693313305443701
+   },
+   {
+    "tokens": 22792000,
+    "gpu_hours": 3.9605269502931173,
+    "pflops": 76.61796943164,
+    "val_nats": 4.555727730361215,
+    "bits_per_byte": 1.533039984181162
+   },
+   {
+    "tokens": 26048000,
+    "gpu_hours": 4.519726122220357,
+    "pflops": 87.56339363616,
+    "val_nats": 4.467790420962347,
+    "bits_per_byte": 1.5034483537350891
+   },
+   {
+    "tokens": 29304000,
+    "gpu_hours": 5.080531354546547,
+    "pflops": 98.50881784068,
+    "val_nats": 4.414347972416067,
+    "bits_per_byte": 1.485464528686024
+   },
+   {
+    "tokens": 32560000,
+    "gpu_hours": 5.641747540897793,
+    "pflops": 109.4542420452,
+    "val_nats": 4.366428637047365,
+    "bits_per_byte": 1.4693392768089146
+   },
+   {
+    "tokens": 35816000,
+    "gpu_hours": 6.203574958774778,
+    "pflops": 120.39966624972,
+    "val_nats": 4.3150051546015575,
+    "bits_per_byte": 1.4520348505171767
+   },
+   {
+    "tokens": 39072000,
+    "gpu_hours": 6.766037581960361,
+    "pflops": 131.34509045424,
+    "val_nats": 4.275650233185889,
+    "bits_per_byte": 1.4387915946258192
+   },
+   {
+    "tokens": 42328000,
+    "gpu_hours": 7.32463891837332,
+    "pflops": 142.29051465876,
+    "val_nats": 4.2394936492046265,
+    "bits_per_byte": 1.4266246056801728
+   },
+   {
+    "tokens": 45584000,
+    "gpu_hours": 7.879255235857434,
+    "pflops": 153.23593886328,
+    "val_nats": 4.224572510422963,
+    "bits_per_byte": 1.4216035193212668
+   },
+   {
+    "tokens": 48840000,
+    "gpu_hours": 8.432073833346367,
+    "pflops": 164.1813630678,
+    "val_nats": 4.195608141029384,
+    "bits_per_byte": 1.4118567699488171
+   },
+   {
+    "tokens": 52096000,
+    "gpu_hours": 8.985052310095893,
+    "pflops": 175.12678727232,
+    "val_nats": 4.169266536043361,
+    "bits_per_byte": 1.402992602447772
+   },
+   {
+    "tokens": 55352000,
+    "gpu_hours": 9.538632050222821,
+    "pflops": 186.07221147684,
+    "val_nats": 4.145053162798265,
+    "bits_per_byte": 1.3948446024939443
+   },
+   {
+    "tokens": 58608000,
+    "gpu_hours": 10.090089211596384,
+    "pflops": 197.01763568136,
+    "val_nats": 4.135810711611902,
+    "bits_per_byte": 1.3917344413826669
+   },
+   {
+    "tokens": 61864000,
+    "gpu_hours": 10.640443094372749,
+    "pflops": 207.96305988588,
+    "val_nats": 4.117942915282948,
+    "bits_per_byte": 1.3857217804374264
+   },
+   {
+    "tokens": 65120000,
+    "gpu_hours": 11.192530550824271,
+    "pflops": 218.9084840904,
+    "val_nats": 4.088336393933904,
+    "bits_per_byte": 1.3757589416316494
+   },
+   {
+    "tokens": 68376000,
+    "gpu_hours": 11.743853602872955,
+    "pflops": 229.85390829492,
+    "val_nats": 4.096193056302029,
+    "bits_per_byte": 1.3784027733673074
+   },
+   {
+    "tokens": 71632000,
+    "gpu_hours": 12.293916247751978,
+    "pflops": 240.79933249944,
+    "val_nats": 4.079502793444179,
+    "bits_per_byte": 1.3727863621544387
+   },
+   {
+    "tokens": 74888000,
+    "gpu_hours": 12.845289423863093,
+    "pflops": 251.74475670396,
+    "val_nats": 4.059839713677606,
+    "bits_per_byte": 1.3661695735141943
+   },
+   {
+    "tokens": 78144000,
+    "gpu_hours": 13.396224167479408,
+    "pflops": 262.69018090848,
+    "val_nats": 4.053530531811501,
+    "bits_per_byte": 1.364046481740349
+   },
+   {
+    "tokens": 81400000,
+    "gpu_hours": 13.945707178579436,
+    "pflops": 273.635605113,
+    "val_nats": 4.045737336078734,
+    "bits_per_byte": 1.3614240070513415
+   },
+   {
+    "tokens": 84656000,
+    "gpu_hours": 14.495137523214023,
+    "pflops": 284.58102931752,
+    "val_nats": 4.022913078586049,
+    "bits_per_byte": 1.3537434560139425
+   },
+   {
+    "tokens": 87912000,
+    "gpu_hours": 15.043991705179215,
+    "pflops": 295.52645352203467,
+    "val_nats": 4.006631706670009,
+    "bits_per_byte": 1.3482646399779732
+   },
+   {
+    "tokens": 91168000,
+    "gpu_hours": 15.59388781534301,
+    "pflops": 306.47187772654667,
+    "val_nats": 3.9959441855278794,
+    "bits_per_byte": 1.3446682008989925
+   },
+   {
+    "tokens": 94424000,
+    "gpu_hours": 16.146508343219757,
+    "pflops": 317.41730193105866,
+    "val_nats": 3.985879055962038,
+    "bits_per_byte": 1.3412812017226445
+   },
+   {
+    "tokens": 97680000,
+    "gpu_hours": 16.69971180882719,
+    "pflops": 328.3627261355707,
+    "val_nats": 3.9828270231408665,
+    "bits_per_byte": 1.340254167486883
+   },
+   {
+    "tokens": 100936000,
+    "gpu_hours": 17.252478188408745,
+    "pflops": 339.3081503400827,
+    "val_nats": 3.9728026887638057,
+    "bits_per_byte": 1.3368808962282828
+   },
+   {
+    "tokens": 104192000,
+    "gpu_hours": 17.806446197364064,
+    "pflops": 350.2535745445947,
+    "val_nats": 3.9657752244929325,
+    "bits_per_byte": 1.3345160964965397
+   },
+   {
+    "tokens": 104192000,
+    "gpu_hours": 17.824248722195627,
+    "pflops": 350.2535745445947,
+    "val_nats": 3.9651408532706123,
+    "bits_per_byte": 1.3343026253441375
+   },
+   {
+    "tokens": 107448000,
+    "gpu_hours": 18.386364060905244,
+    "pflops": 361.1989987491067,
+    "val_nats": 3.923297009472533,
+    "bits_per_byte": 1.3202218265275671
+   },
+   {
+    "tokens": 110704000,
+    "gpu_hours": 18.942468515700764,
+    "pflops": 372.1444229536187,
+    "val_nats": 3.8428340198980715,
+    "bits_per_byte": 1.2931453663953414
+   },
+   {
+    "tokens": 113960000,
+    "gpu_hours": 19.501241278847058,
+    "pflops": 383.0898471581307,
+    "val_nats": 3.802508062985947,
+    "bits_per_byte": 1.2795753490445125
+   },
+   {
+    "tokens": 114129312,
+    "gpu_hours": 19.53489239619838,
+    "pflops": 383.6590092167653,
+    "val_nats": 3.802340522337251,
+    "bits_per_byte": 1.2795189702333483
+   }
+  ],
+  "ec_human_full": [
+   {
+    "tokens": 3256000,
+    "gpu_hours": 0.4250411207146115,
+    "pflops": 8.774843830728,
+    "val_nats": 6.2689068327500825,
+    "bits_per_byte": 2.1095388926919845
+   },
+   {
+    "tokens": 6512000,
+    "gpu_hours": 0.8683858195940654,
+    "pflops": 17.549687661456,
+    "val_nats": 5.966915195804027,
+    "bits_per_byte": 2.0079162142247804
+   },
+   {
+    "tokens": 9768000,
+    "gpu_hours": 1.290383327934477,
+    "pflops": 26.324531492184,
+    "val_nats": 5.794947605079606,
+    "bits_per_byte": 1.9500477005278614
+   }
+  ],
+  "ec_live": [
+   {
+    "tokens": 1536000,
+    "gpu_hours": 0.5267788965172238,
+    "pflops": 21.555716979136,
+    "val_nats": 6.997604164699125,
+    "bits_per_byte": 2.354751559550686
+   },
+   {
+    "tokens": 3072000,
+    "gpu_hours": 1.0625684881872601,
+    "pflops": 43.111433958272,
+    "val_nats": 6.546877414710286,
+    "bits_per_byte": 2.203078287886989
+   },
+   {
+    "tokens": 4608000,
+    "gpu_hours": 1.592004712091552,
+    "pflops": 64.667150937408,
+    "val_nats": 6.33187091994452,
+    "bits_per_byte": 2.13072682773763
+   },
+   {
+    "tokens": 6144000,
+    "gpu_hours": 2.120209493835767,
+    "pflops": 86.222867916544,
+    "val_nats": 6.163160880716746,
+    "bits_per_byte": 2.073954507007119
+   },
+   {
+    "tokens": 7680000,
+    "gpu_hours": 2.6471953911913766,
+    "pflops": 107.77858489568,
+    "val_nats": 6.028068381080563,
+    "bits_per_byte": 2.0284947658278925
+   },
+   {
+    "tokens": 9216000,
+    "gpu_hours": 3.17412665479713,
+    "pflops": 129.334301874816,
+    "val_nats": 5.96408554773893,
+    "bits_per_byte": 2.006964014294998
+   },
+   {
+    "tokens": 10752000,
+    "gpu_hours": 3.702277133928405,
+    "pflops": 150.890018853952,
+    "val_nats": 5.865118475613787,
+    "bits_per_byte": 1.973660777652023
+   },
+   {
+    "tokens": 12288000,
+    "gpu_hours": 4.229035710891088,
+    "pflops": 172.445735833088,
+    "val_nats": 5.8067151489962106,
+    "bits_per_byte": 1.954007576184946
+   },
+   {
+    "tokens": 13824000,
+    "gpu_hours": 4.756574741601944,
+    "pflops": 194.001452812224,
+    "val_nats": 5.732448544133606,
+    "bits_per_byte": 1.9290162506531352
+   },
+   {
+    "tokens": 15360000,
+    "gpu_hours": 5.281989848415057,
+    "pflops": 215.55716979136,
+    "val_nats": 5.694534490407054,
+    "bits_per_byte": 1.9162578586320673
+   },
+   {
+    "tokens": 16896000,
+    "gpu_hours": 5.8140528078211675,
+    "pflops": 237.112886770496,
+    "val_nats": 5.643404261110458,
+    "bits_per_byte": 1.8990521144455472
+   },
+   {
+    "tokens": 18432000,
+    "gpu_hours": 6.342221889429622,
+    "pflops": 258.668603749632,
+    "val_nats": 5.58308685066294,
+    "bits_per_byte": 1.878754807970873
+   },
+   {
+    "tokens": 19968000,
+    "gpu_hours": 6.873151661290063,
+    "pflops": 280.224320728768,
+    "val_nats": 5.55862089201437,
+    "bits_per_byte": 1.8705218109439399
+   },
+   {
+    "tokens": 21504000,
+    "gpu_hours": 7.402633356584443,
+    "pflops": 301.780037707904,
+    "val_nats": 5.502603956497438,
+    "bits_per_byte": 1.85167164977947
+   },
+   {
+    "tokens": 23040000,
+    "gpu_hours": 7.9319409720102945,
+    "pflops": 323.33575468704,
+    "val_nats": 5.4668717612027535,
+    "bits_per_byte": 1.8396474711297555
+   },
+   {
+    "tokens": 24576000,
+    "gpu_hours": 8.462019846902953,
+    "pflops": 344.891471666176,
+    "val_nats": 5.441618345407242,
+    "bits_per_byte": 1.831149488273216
+   },
+   {
+    "tokens": 26112000,
+    "gpu_hours": 8.992125887473424,
+    "pflops": 366.447188645312,
+    "val_nats": 5.42300703295103,
+    "bits_per_byte": 1.8248866280141811
+   },
+   {
+    "tokens": 27648000,
+    "gpu_hours": 9.519607138501273,
+    "pflops": 388.002905624448,
+    "val_nats": 5.391795822588767,
+    "bits_per_byte": 1.8143837981103748
+   },
+   {
+    "tokens": 29184000,
+    "gpu_hours": 10.04830866323577,
+    "pflops": 409.558622603584,
+    "val_nats": 5.353160853752481,
+    "bits_per_byte": 1.801382812204458
+   },
+   {
+    "tokens": 30720000,
+    "gpu_hours": 10.574162951906523,
+    "pflops": 431.11433958272,
+    "val_nats": 5.346957100820486,
+    "bits_per_byte": 1.7992951981371494
+   },
+   {
+    "tokens": 32256000,
+    "gpu_hours": 11.102037178476651,
+    "pflops": 452.670056561856,
+    "val_nats": 5.309491703618889,
+    "bits_per_byte": 1.7866877827399341
+   },
+   {
+    "tokens": 33792000,
+    "gpu_hours": 11.62631923728519,
+    "pflops": 474.225773540992,
+    "val_nats": 5.291078058675957,
+    "bits_per_byte": 1.7804914392306632
+   },
+   {
+    "tokens": 35328000,
+    "gpu_hours": 12.15274784055021,
+    "pflops": 495.781490520128,
+    "val_nats": 5.273429571701227,
+    "bits_per_byte": 1.7745525776932953
+   },
+   {
+    "tokens": 36864000,
+    "gpu_hours": 12.67639787859387,
+    "pflops": 517.337207499264,
+    "val_nats": 5.257723866717436,
+    "bits_per_byte": 1.7692674783315747
+   },
+   {
+    "tokens": 38400000,
+    "gpu_hours": 13.202356435060501,
+    "pflops": 538.8929244784,
+    "val_nats": 5.212134646284651,
+    "bits_per_byte": 1.7539263293631386
+   },
+   {
+    "tokens": 39936000,
+    "gpu_hours": 13.726488017969661,
+    "pflops": 560.448641457536,
+    "val_nats": 5.171385471149685,
+    "bits_per_byte": 1.740213895587086
+   },
+   {
+    "tokens": 41472000,
+    "gpu_hours": 14.250340562992626,
+    "pflops": 582.004358436672,
+    "val_nats": 5.140519628079883,
+    "bits_per_byte": 1.7298272846278493
+   },
+   {
+    "tokens": 43008000,
+    "gpu_hours": 14.774350154598554,
+    "pflops": 603.560075415808,
+    "val_nats": 5.122311337477978,
+    "bits_per_byte": 1.7237000445493258
+   },
+   {
+    "tokens": 43352064,
+    "gpu_hours": 14.896913787722587,
+    "pflops": 608.3885560191345,
+    "val_nats": 5.120947099949044,
+    "bits_per_byte": 1.7232409673604414
+   }
+  ],
+  "ncm_tf_20m": [
+   {
+    "tokens": 1536000,
+    "gpu_hours": 0.09479263762633006,
+    "pflops": 9.493416247296,
+    "val_nats": 15.692625477468713,
+    "bits_per_byte": 5.280697999885096
+   },
+   {
+    "tokens": 3072000,
+    "gpu_hours": 0.19181545741028255,
+    "pflops": 18.986832494592,
+    "val_nats": 12.987833737108666,
+    "bits_per_byte": 4.370513253939769
+   },
+   {
+    "tokens": 4608000,
+    "gpu_hours": 0.28702809154987335,
+    "pflops": 28.480248741888,
+    "val_nats": 11.826179280111544,
+    "bits_per_byte": 3.979606940880177
+   },
+   {
+    "tokens": 6144000,
+    "gpu_hours": 0.3854650359683567,
+    "pflops": 37.973664989184,
+    "val_nats": 11.356286612373962,
+    "bits_per_byte": 3.821484179698803
+   },
+   {
+    "tokens": 7680000,
+    "gpu_hours": 0.48258849408891463,
+    "pflops": 47.46708123648,
+    "val_nats": 11.05390572412976,
+    "bits_per_byte": 3.7197305149568978
+   },
+   {
+    "tokens": 9216000,
+    "gpu_hours": 0.5778264493412442,
+    "pflops": 56.960497483776,
+    "val_nats": 10.844619550589146,
+    "bits_per_byte": 3.649303990115256
+   },
+   {
+    "tokens": 10752000,
+    "gpu_hours": 0.6739532030953301,
+    "pflops": 66.453913731072,
+    "val_nats": 10.70352834381568,
+    "bits_per_byte": 3.601825634471087
+   },
+   {
+    "tokens": 12288000,
+    "gpu_hours": 0.7701554020908143,
+    "pflops": 75.947329978368,
+    "val_nats": 10.541845051153222,
+    "bits_per_byte": 3.5474178719584755
+   },
+   {
+    "tokens": 13824000,
+    "gpu_hours": 0.8649834675921334,
+    "pflops": 85.440746225664,
+    "val_nats": 10.482004841118503,
+    "bits_per_byte": 3.5272811473615135
+   },
+   {
+    "tokens": 15360000,
+    "gpu_hours": 0.9597420323557324,
+    "pflops": 94.93416247296,
+    "val_nats": 10.378550247920987,
+    "bits_per_byte": 3.4924678228377473
+   },
+   {
+    "tokens": 16896000,
+    "gpu_hours": 1.0544382602638669,
+    "pflops": 104.427578720256,
+    "val_nats": 10.273752297730988,
+    "bits_per_byte": 3.4572024475979597
+   },
+   {
+    "tokens": 18432000,
+    "gpu_hours": 1.1479913518826166,
+    "pflops": 113.920994967552,
+    "val_nats": 10.045035829202927,
+    "bits_per_byte": 3.380237468115652
+   },
+   {
+    "tokens": 19968000,
+    "gpu_hours": 1.2414447844028473,
+    "pflops": 123.414411214848,
+    "val_nats": 9.895786543849852,
+    "bits_per_byte": 3.3300138516927746
+   },
+   {
+    "tokens": 19998720,
+    "gpu_hours": 1.2439120320479076,
+    "pflops": 123.60427953979392,
+    "val_nats": 9.895998776761429,
+    "bits_per_byte": 3.3300852698192878
+   }
+  ],
+  "ec16": [
+   {
+    "tokens": 1536000,
+    "gpu_hours": 0.22110722283522288,
+    "pflops": 12.988054726656,
+    "val_nats": 15.810903903330884,
+    "bits_per_byte": 5.320499666456231
+   },
+   {
+    "tokens": 3072000,
+    "gpu_hours": 0.4474980507956611,
+    "pflops": 25.976109453312,
+    "val_nats": 13.775782948346235,
+    "bits_per_byte": 4.6356646672432635
+   },
+   {
+    "tokens": 4608000,
+    "gpu_hours": 0.6738175275590684,
+    "pflops": 38.964164179968,
+    "val_nats": 12.803950825551885,
+    "bits_per_byte": 4.308635136433865
+   },
+   {
+    "tokens": 6144000,
+    "gpu_hours": 0.899009887377421,
+    "pflops": 51.952218906624,
+    "val_nats": 12.30050223022642,
+    "bits_per_byte": 4.139220528649
+   },
+   {
+    "tokens": 7680000,
+    "gpu_hours": 1.1274436950683593,
+    "pflops": 64.94027363328,
+    "val_nats": 11.938470659874856,
+    "bits_per_byte": 4.0173939170220505
+   },
+   {
+    "tokens": 9216000,
+    "gpu_hours": 1.3553628285063637,
+    "pflops": 77.928328359936,
+    "val_nats": 11.663603248933663,
+    "bits_per_byte": 3.924898764488474
+   },
+   {
+    "tokens": 10752000,
+    "gpu_hours": 1.5820265576574537,
+    "pflops": 90.916383086592,
+    "val_nats": 11.499849389153422,
+    "bits_per_byte": 3.8697942390502953
+   },
+   {
+    "tokens": 12288000,
+    "gpu_hours": 1.8100438163015578,
+    "pflops": 103.904437813248,
+    "val_nats": 11.368752218850451,
+    "bits_per_byte": 3.8256789591690876
+   },
+   {
+    "tokens": 13824000,
+    "gpu_hours": 2.0370207793182797,
+    "pflops": 116.892492539904,
+    "val_nats": 11.226868906612744,
+    "bits_per_byte": 3.777934053498173
+   },
+   {
+    "tokens": 15360000,
+    "gpu_hours": 2.262320661014981,
+    "pflops": 129.88054726656,
+    "val_nats": 11.184281828403604,
+    "bits_per_byte": 3.7636031501676346
+   },
+   {
+    "tokens": 16896000,
+    "gpu_hours": 2.490485620763567,
+    "pflops": 142.868601993216,
+    "val_nats": 11.115033866848368,
+    "bits_per_byte": 3.7403006395325664
+   },
+   {
+    "tokens": 18432000,
+    "gpu_hours": 2.7161882225672405,
+    "pflops": 155.856656719872,
+    "val_nats": 11.000191137734216,
+    "bits_per_byte": 3.7016551132753333
+   },
+   {
+    "tokens": 19968000,
+    "gpu_hours": 2.940702603393131,
+    "pflops": 168.844711446528,
+    "val_nats": 10.962519658424743,
+    "bits_per_byte": 3.6889783495478183
+   },
+   {
+    "tokens": 21504000,
+    "gpu_hours": 3.1659450071387822,
+    "pflops": 181.832766173184,
+    "val_nats": 10.913732362151165,
+    "bits_per_byte": 3.672561021662081
+   },
+   {
+    "tokens": 23040000,
+    "gpu_hours": 3.3905510918299355,
+    "pflops": 194.82082089984,
+    "val_nats": 10.868235034859831,
+    "bits_per_byte": 3.6572507954942273
+   },
+   {
+    "tokens": 24576000,
+    "gpu_hours": 3.61475184308158,
+    "pflops": 207.808875626496,
+    "val_nats": 10.821662363295202,
+    "bits_per_byte": 3.6415787071025334
+   },
+   {
+    "tokens": 26112000,
+    "gpu_hours": 3.840720616314146,
+    "pflops": 220.796930353152,
+    "val_nats": 10.778263097281272,
+    "bits_per_byte": 3.6269744958718952
+   },
+   {
+    "tokens": 27648000,
+    "gpu_hours": 4.066362458268801,
+    "pflops": 233.784985079808,
+    "val_nats": 10.743176927539803,
+    "bits_per_byte": 3.615167710153124
+   },
+   {
+    "tokens": 29184000,
+    "gpu_hours": 4.291038970351219,
+    "pflops": 246.773039806464,
+    "val_nats": 10.721401244573878,
+    "bits_per_byte": 3.6078400130989
+   },
+   {
+    "tokens": 30720000,
+    "gpu_hours": 4.516586511201329,
+    "pflops": 259.76109453312,
+    "val_nats": 10.681167496057046,
+    "bits_per_byte": 3.594301024634174
+   },
+   {
+    "tokens": 32256000,
+    "gpu_hours": 4.742007685369916,
+    "pflops": 272.749149259776,
+    "val_nats": 10.646354745302798,
+    "bits_per_byte": 3.582586246661399
+   },
+   {
+    "tokens": 33792000,
+    "gpu_hours": 4.965645742283927,
+    "pflops": 285.737203986432,
+    "val_nats": 10.637301379346908,
+    "bits_per_byte": 3.579539714290883
+   },
+   {
+    "tokens": 35328000,
+    "gpu_hours": 5.190420206652747,
+    "pflops": 298.725258713088,
+    "val_nats": 10.582086459667684,
+    "bits_per_byte": 3.560959438075629
+   },
+   {
+    "tokens": 36864000,
+    "gpu_hours": 5.4145053057538135,
+    "pflops": 311.713313439744,
+    "val_nats": 10.580285092501649,
+    "bits_per_byte": 3.560353263155798
+   },
+   {
+    "tokens": 38400000,
+    "gpu_hours": 5.638355125917329,
+    "pflops": 324.7013681664,
+    "val_nats": 10.518279779441436,
+    "bits_per_byte": 3.539487963520027
+   },
+   {
+    "tokens": 39936000,
+    "gpu_hours": 5.863398294382625,
+    "pflops": 337.689422893056,
+    "val_nats": 10.498940438541437,
+    "bits_per_byte": 3.532980115680522
+   },
+   {
+    "tokens": 41472000,
+    "gpu_hours": 6.087377173834377,
+    "pflops": 350.677477619712,
+    "val_nats": 10.464274321069324,
+    "bits_per_byte": 3.5213146810174942
+   },
+   {
+    "tokens": 43008000,
+    "gpu_hours": 6.3103065276145935,
+    "pflops": 363.665532346368,
+    "val_nats": 10.465585428264431,
+    "bits_per_byte": 3.5217558794105086
+   },
+   {
+    "tokens": 44544000,
+    "gpu_hours": 6.534035702877574,
+    "pflops": 376.653587073024,
+    "val_nats": 10.443051157354542,
+    "bits_per_byte": 3.5141729112517663
+   },
+   {
+    "tokens": 46080000,
+    "gpu_hours": 6.757200266520182,
+    "pflops": 389.64164179968,
+    "val_nats": 10.42725948868456,
+    "bits_per_byte": 3.5088588844000994
+   },
+   {
+    "tokens": 47616000,
+    "gpu_hours": 6.979468298686875,
+    "pflops": 402.629696526336,
+    "val_nats": 10.386109578962529,
+    "bits_per_byte": 3.4950116001278415
+   },
+   {
+    "tokens": 49152000,
+    "gpu_hours": 7.202131568060981,
+    "pflops": 415.617751252992,
+    "val_nats": 10.399427350114102,
+    "bits_per_byte": 3.4994931400450473
+   },
+   {
+    "tokens": 50688000,
+    "gpu_hours": 7.424383800559574,
+    "pflops": 428.605805979648,
+    "val_nats": 10.369980018540682,
+    "bits_per_byte": 3.489583869912718
+   },
+   {
+    "tokens": 52224000,
+    "gpu_hours": 7.64541678375668,
+    "pflops": 441.593860706304,
+    "val_nats": 10.365285459537612,
+    "bits_per_byte": 3.488004112059359
+   },
+   {
+    "tokens": 53760000,
+    "gpu_hours": 7.866683216823472,
+    "pflops": 454.58191543296,
+    "val_nats": 10.35448020785397,
+    "bits_per_byte": 3.484368055681413
+   },
+   {
+    "tokens": 55296000,
+    "gpu_hours": 8.087882486581803,
+    "pflops": 467.569970159616,
+    "val_nats": 10.298791830562891,
+    "bits_per_byte": 3.465628457071858
+   },
+   {
+    "tokens": 56832000,
+    "gpu_hours": 8.308016257219844,
+    "pflops": 480.558024886272,
+    "val_nats": 10.289625436043018,
+    "bits_per_byte": 3.4625438896566245
+   },
+   {
+    "tokens": 58368000,
+    "gpu_hours": 8.529079423944156,
+    "pflops": 493.546079612928,
+    "val_nats": 10.289718342021281,
+    "bits_per_byte": 3.462575153285155
+   },
+   {
+    "tokens": 59904000,
+    "gpu_hours": 8.749897392458386,
+    "pflops": 506.534134339584,
+    "val_nats": 10.25806317375783,
+    "bits_per_byte": 3.4519229278831762
+   },
+   {
+    "tokens": 61440000,
+    "gpu_hours": 8.969835593832864,
+    "pflops": 519.52218906624,
+    "val_nats": 10.25004428310364,
+    "bits_per_byte": 3.449224504990227
+   },
+   {
+    "tokens": 62976000,
+    "gpu_hours": 9.190351170367665,
+    "pflops": 532.510243792896,
+    "val_nats": 10.248049859850214,
+    "bits_per_byte": 3.448553365103507
+   },
+   {
+    "tokens": 64512000,
+    "gpu_hours": 9.410784049563938,
+    "pflops": 545.498298519552,
+    "val_nats": 10.24207398849396,
+    "bits_per_byte": 3.4465424350673666
+   },
+   {
+    "tokens": 66048000,
+    "gpu_hours": 9.630495368705855,
+    "pflops": 558.486353246208,
+    "val_nats": 10.245737043630488,
+    "bits_per_byte": 3.4477750833556158
+   },
+   {
+    "tokens": 67584000,
+    "gpu_hours": 9.851071666147973,
+    "pflops": 571.474407972864,
+    "val_nats": 10.206039716296225,
+    "bits_per_byte": 3.434416605046437
+   },
+   {
+    "tokens": 69120000,
+    "gpu_hours": 10.071418775916099,
+    "pflops": 584.46246269952,
+    "val_nats": 10.185067065358588,
+    "bits_per_byte": 3.427359134897947
+   },
+   {
+    "tokens": 70656000,
+    "gpu_hours": 10.290852615171008,
+    "pflops": 597.450517426176,
+    "val_nats": 10.176008252889496,
+    "bits_per_byte": 3.424310769730783
+   },
+   {
+    "tokens": 72192000,
+    "gpu_hours": 10.511128317846191,
+    "pflops": 610.438572152832,
+    "val_nats": 10.172083402912763,
+    "bits_per_byte": 3.4229900253179544
+   },
+   {
+    "tokens": 73728000,
+    "gpu_hours": 10.731729858054056,
+    "pflops": 623.426626879488,
+    "val_nats": 10.171734758992596,
+    "bits_per_byte": 3.422872703761116
+   },
+   {
+    "tokens": 75264000,
+    "gpu_hours": 10.951410977045695,
+    "pflops": 636.414681606144,
+    "val_nats": 10.151573879992977,
+    "bits_per_byte": 3.4160884015701236
+   },
+   {
+    "tokens": 76800000,
+    "gpu_hours": 11.171732609735594,
+    "pflops": 649.4027363328,
+    "val_nats": 10.134663073595647,
+    "bits_per_byte": 3.4103977756358566
+   },
+   {
+    "tokens": 78336000,
+    "gpu_hours": 11.392026168902715,
+    "pflops": 662.390791059456,
+    "val_nats": 10.142959535197246,
+    "bits_per_byte": 3.4131896034436755
+   },
+   {
+    "tokens": 79872000,
+    "gpu_hours": 11.611709459953838,
+    "pflops": 675.378845786112,
+    "val_nats": 10.129708631398016,
+    "bits_per_byte": 3.4087305649424553
+   },
+   {
+    "tokens": 81408000,
+    "gpu_hours": 11.832119943300883,
+    "pflops": 688.366900512768,
+    "val_nats": 10.107070890152361,
+    "bits_per_byte": 3.401112778161685
+   },
+   {
+    "tokens": 82944000,
+    "gpu_hours": 12.052545910808774,
+    "pflops": 701.354955239424,
+    "val_nats": 10.114449392931101,
+    "bits_per_byte": 3.403595705248792
+   },
+   {
+    "tokens": 84480000,
+    "gpu_hours": 12.272303102413813,
+    "pflops": 714.34300996608,
+    "val_nats": 10.08662062153999,
+    "bits_per_byte": 3.3942310939773828
+   },
+   {
+    "tokens": 86016000,
+    "gpu_hours": 12.492878785067134,
+    "pflops": 727.331064692736,
+    "val_nats": 10.051959756062747,
+    "bits_per_byte": 3.382567426653979
+   },
+   {
+    "tokens": 87552000,
+    "gpu_hours": 12.713278468516139,
+    "pflops": 740.319119419392,
+    "val_nats": 10.041736335530112,
+    "bits_per_byte": 3.379127161260774
+   },
+   {
+    "tokens": 89088000,
+    "gpu_hours": 12.932849881781472,
+    "pflops": 753.307174146048,
+    "val_nats": 10.009544605225992,
+    "bits_per_byte": 3.368294378303334
+   },
+   {
+    "tokens": 90624000,
+    "gpu_hours": 13.153229759666655,
+    "pflops": 766.295228872704,
+    "val_nats": 9.993495756495463,
+    "bits_per_byte": 3.3628938082385327
+   },
+   {
+    "tokens": 92160000,
+    "gpu_hours": 13.373648366994328,
+    "pflops": 779.28328359936,
+    "val_nats": 9.977633719143222,
+    "bits_per_byte": 3.3575561017444637
+   },
+   {
+    "tokens": 93696000,
+    "gpu_hours": 13.593302594092156,
+    "pflops": 792.271338326016,
+    "val_nats": 9.936396839605713,
+    "bits_per_byte": 3.3436795514114497
+   },
+   {
+    "tokens": 95232000,
+    "gpu_hours": 13.81361779736148,
+    "pflops": 805.259393052672,
+    "val_nats": 9.913760178272158,
+    "bits_per_byte": 3.3360621280300142
+   },
+   {
+    "tokens": 96768000,
+    "gpu_hours": 14.034044865899617,
+    "pflops": 818.247447779328,
+    "val_nats": 9.893128960661471,
+    "bits_per_byte": 3.329119553014229
+   },
+   {
+    "tokens": 98304000,
+    "gpu_hours": 14.25369354671902,
+    "pflops": 831.235502505984,
+    "val_nats": 9.88340894014824,
+    "bits_per_byte": 3.32584868588261
+   },
+   {
+    "tokens": 99840000,
+    "gpu_hours": 14.47394904004203,
+    "pflops": 844.22355723264,
+    "val_nats": 9.870296862067885,
+    "bits_per_byte": 3.3214363633816566
+   },
+   {
+    "tokens": 101142528,
+    "gpu_hours": 14.660246442622608,
+    "pflops": 855.2374276408443,
+    "val_nats": 9.866911646179906,
+    "bits_per_byte": 3.320297210293826
+   }
+  ],
+  "tf_hours": [
+   {
+    "tokens": 3256000,
+    "gpu_hours": 0.031452024512820774,
+    "pflops": 4.585328214016,
+    "val_nats": 5.899233817792187,
+    "bits_per_byte": 1.9851408718826236
+   },
+   {
+    "tokens": 6512000,
+    "gpu_hours": 0.06594618837038677,
+    "pflops": 9.170656428032,
+    "val_nats": 5.3584707178279025,
+    "bits_per_byte": 1.803169625293383
+   },
+   {
+    "tokens": 9768000,
+    "gpu_hours": 0.09821513209078048,
+    "pflops": 13.755984642048,
+    "val_nats": 5.053030525801555,
+    "bits_per_byte": 1.700386479577334
+   },
+   {
+    "tokens": 13024000,
+    "gpu_hours": 0.13054246882597606,
+    "pflops": 18.341312856064,
+    "val_nats": 4.829265387177867,
+    "bits_per_byte": 1.6250876634760578
+   },
+   {
+    "tokens": 16280000,
+    "gpu_hours": 0.16364032447338103,
+    "pflops": 22.92664107008,
+    "val_nats": 4.617123966289356,
+    "bits_per_byte": 1.5537003243346763
+   },
+   {
+    "tokens": 19536000,
+    "gpu_hours": 0.19626171390215555,
+    "pflops": 27.511969284096,
+    "val_nats": 4.470816348082312,
+    "bits_per_byte": 1.5044666031869187
+   },
+   {
+    "tokens": 22792000,
+    "gpu_hours": 0.22915567583507962,
+    "pflops": 32.097297498112,
+    "val_nats": 4.357009066861504,
+    "bits_per_byte": 1.466169513692368
+   },
+   {
+    "tokens": 26048000,
+    "gpu_hours": 0.2619454803731706,
+    "pflops": 36.682625712128,
+    "val_nats": 4.278469004993406,
+    "bits_per_byte": 1.4397401346051526
+   },
+   {
+    "tokens": 29304000,
+    "gpu_hours": 0.2945087014304267,
+    "pflops": 41.267953926144,
+    "val_nats": 4.224951673598137,
+    "bits_per_byte": 1.4217311108593205
+   },
+   {
+    "tokens": 32560000,
+    "gpu_hours": 0.3271176580588023,
+    "pflops": 45.85328214016,
+    "val_nats": 4.171272932235287,
+    "bits_per_byte": 1.4036677713271217
+   },
+   {
+    "tokens": 35816000,
+    "gpu_hours": 0.36047805507977804,
+    "pflops": 50.438610354176,
+    "val_nats": 4.115292596348014,
+    "bits_per_byte": 1.3848299262401247
+   },
+   {
+    "tokens": 39072000,
+    "gpu_hours": 0.39349444846312204,
+    "pflops": 55.023938568192,
+    "val_nats": 4.069447175153854,
+    "bits_per_byte": 1.3694025636008083
+   },
+   {
+    "tokens": 42328000,
+    "gpu_hours": 0.42631525708569423,
+    "pflops": 59.609266782208,
+    "val_nats": 4.039995383073933,
+    "bits_per_byte": 1.359491792471224
+   },
+   {
+    "tokens": 45584000,
+    "gpu_hours": 0.4593076573477851,
+    "pflops": 64.194594996224,
+    "val_nats": 4.017380709019039,
+    "bits_per_byte": 1.3518817679905408
+   },
+   {
+    "tokens": 48840000,
+    "gpu_hours": 0.49216951118575203,
+    "pflops": 68.77992321024,
+    "val_nats": 3.979614854782543,
+    "bits_per_byte": 1.3391732463211135
+   },
+   {
+    "tokens": 52096000,
+    "gpu_hours": 0.5250290621651543,
+    "pflops": 73.365251424256,
+    "val_nats": 3.9576738848975217,
+    "bits_per_byte": 1.3317899288543373
+   },
+   {
+    "tokens": 55352000,
+    "gpu_hours": 0.5578020270003213,
+    "pflops": 77.950579638272,
+    "val_nats": 3.930586308828782,
+    "bits_per_byte": 1.3226747359267226
+   },
+   {
+    "tokens": 58608000,
+    "gpu_hours": 0.5904923396640354,
+    "pflops": 82.535907852288,
+    "val_nats": 3.9095643776787186,
+    "bits_per_byte": 1.315600682579993
+   },
+   {
+    "tokens": 61864000,
+    "gpu_hours": 0.6233376904328665,
+    "pflops": 87.121236066304,
+    "val_nats": 3.892621482464696,
+    "bits_per_byte": 1.309899258494048
+   },
+   {
+    "tokens": 65120000,
+    "gpu_hours": 0.656168642507659,
+    "pflops": 91.70656428032,
+    "val_nats": 3.8725592108426286,
+    "bits_per_byte": 1.3031481384995058
+   },
+   {
+    "tokens": 68376000,
+    "gpu_hours": 0.6897012409236696,
+    "pflops": 96.291892494336,
+    "val_nats": 3.8512375336556954,
+    "bits_per_byte": 1.29597321813727
+   },
+   {
+    "tokens": 71632000,
+    "gpu_hours": 0.7225045476357143,
+    "pflops": 100.877220708352,
+    "val_nats": 3.843582687407275,
+    "bits_per_byte": 1.2933972991916798
+   },
+   {
+    "tokens": 74888000,
+    "gpu_hours": 0.7552553642458386,
+    "pflops": 105.462548922368,
+    "val_nats": 3.8224117954626626,
+    "bits_per_byte": 1.286273119308064
+   },
+   {
+    "tokens": 78144000,
+    "gpu_hours": 0.7880111130078634,
+    "pflops": 110.047877136384,
+    "val_nats": 3.8152236322222377,
+    "bits_per_byte": 1.2838542430466597
+   },
+   {
+    "tokens": 81400000,
+    "gpu_hours": 0.8210930669969982,
+    "pflops": 114.6332053504,
+    "val_nats": 3.794088746291005,
+    "bits_per_byte": 1.2767421794837392
+   },
+   {
+    "tokens": 84656000,
+    "gpu_hours": 0.8536246644126044,
+    "pflops": 119.218533564416,
+    "val_nats": 3.774836744120556,
+    "bits_per_byte": 1.2702637218476196
+   },
+   {
+    "tokens": 87912000,
+    "gpu_hours": 0.8865296450588438,
+    "pflops": 123.803861778432,
+    "val_nats": 3.772770503358701,
+    "bits_per_byte": 1.2695684147765323
+   },
+   {
+    "tokens": 91168000,
+    "gpu_hours": 0.9193860572576523,
+    "pflops": 128.389189992448,
+    "val_nats": 3.766955237066597,
+    "bits_per_byte": 1.2676115296701105
+   },
+   {
+    "tokens": 94424000,
+    "gpu_hours": 0.951912210782369,
+    "pflops": 132.974518206464,
+    "val_nats": 3.750197362320732,
+    "bits_per_byte": 1.2619723664988571
+   },
+   {
+    "tokens": 97680000,
+    "gpu_hours": 0.9844105648332172,
+    "pflops": 137.55984642048,
+    "val_nats": 3.7473609899582394,
+    "bits_per_byte": 1.2610179037874996
+   },
+   {
+    "tokens": 100936000,
+    "gpu_hours": 1.0176015104850133,
+    "pflops": 142.145174634496,
+    "val_nats": 3.7284562231269573,
+    "bits_per_byte": 1.2546562937090853
+   },
+   {
+    "tokens": 104192000,
+    "gpu_hours": 1.050210985607571,
+    "pflops": 146.730502848512,
+    "val_nats": 3.7261158859174954,
+    "bits_per_byte": 1.25386875092099
+   },
+   {
+    "tokens": 107448000,
+    "gpu_hours": 1.0827415122588475,
+    "pflops": 151.315831062528,
+    "val_nats": 3.721049609095967,
+    "bits_per_byte": 1.2521639069535657
+   },
+   {
+    "tokens": 110704000,
+    "gpu_hours": 1.115331719054116,
+    "pflops": 155.901159276544,
+    "val_nats": 3.7065193850795373,
+    "bits_per_byte": 1.247274366639766
+   },
+   {
+    "tokens": 113960000,
+    "gpu_hours": 1.1477965800629721,
+    "pflops": 160.48648749056,
+    "val_nats": 3.691995707610995,
+    "bits_per_byte": 1.2423870292933659
+   },
+   {
+    "tokens": 117216000,
+    "gpu_hours": 1.1800849948326746,
+    "pflops": 165.071815704576,
+    "val_nats": 3.6862664050050826,
+    "bits_per_byte": 1.2404590716768904
+   },
+   {
+    "tokens": 120472000,
+    "gpu_hours": 1.212541133628951,
+    "pflops": 169.657143918592,
+    "val_nats": 3.6826684330182977,
+    "bits_per_byte": 1.2392483244057257
+   },
+   {
+    "tokens": 123728000,
+    "gpu_hours": 1.244848047428661,
+    "pflops": 174.242472132608,
+    "val_nats": 3.6719823204571678,
+    "bits_per_byte": 1.2356523593258781
+   },
+   {
+    "tokens": 126984000,
+    "gpu_hours": 1.2771802769104639,
+    "pflops": 178.827800346624,
+    "val_nats": 3.6734097361977307,
+    "bits_per_byte": 1.2361326965044475
+   },
+   {
+    "tokens": 130240000,
+    "gpu_hours": 1.3096150970458984,
+    "pflops": 183.41312856064,
+    "val_nats": 3.6584073558299908,
+    "bits_per_byte": 1.2310842716812598
+   },
+   {
+    "tokens": 133496000,
+    "gpu_hours": 1.3426223627726237,
+    "pflops": 187.998456774656,
+    "val_nats": 3.6608777117733116,
+    "bits_per_byte": 1.2319155668464716
+   },
+   {
+    "tokens": 136752000,
+    "gpu_hours": 1.3751350382963816,
+    "pflops": 192.583784988672,
+    "val_nats": 3.649561359827463,
+    "bits_per_byte": 1.2281075210116787
+   },
+   {
+    "tokens": 140008000,
+    "gpu_hours": 1.4075823604398303,
+    "pflops": 197.169113202688,
+    "val_nats": 3.641766192081296,
+    "bits_per_byte": 1.225484382723885
+   },
+   {
+    "tokens": 143264000,
+    "gpu_hours": 1.440057943198416,
+    "pflops": 201.754441416704,
+    "val_nats": 3.645203290702786,
+    "bits_per_byte": 1.2266409947797816
+   },
+   {
+    "tokens": 146520000,
+    "gpu_hours": 1.4725698018074036,
+    "pflops": 206.33976963072,
+    "val_nats": 3.6299362580876697,
+    "bits_per_byte": 1.221503512290916
+   },
+   {
+    "tokens": 149776000,
+    "gpu_hours": 1.5052388642231624,
+    "pflops": 210.925097844736,
+    "val_nats": 3.626382072847409,
+    "bits_per_byte": 1.2203074996213716
+   },
+   {
+    "tokens": 153032000,
+    "gpu_hours": 1.5369528634018368,
+    "pflops": 215.510426058752,
+    "val_nats": 3.6295877885632453,
+    "bits_per_byte": 1.2213862494196843
+   },
+   {
+    "tokens": 156288000,
+    "gpu_hours": 1.5686759113603168,
+    "pflops": 220.095754272768,
+    "val_nats": 3.6215781408834276,
+    "bits_per_byte": 1.218690936863903
+   }
+  ],
+  "ec16_20m": [
+   {
+    "tokens": 16896000,
+    "gpu_hours": 2.4900261941883297,
+    "pflops": 142.868601993216,
+    "val_nats": 11.081109997780613,
+    "bits_per_byte": 3.7288849775841144
+   },
+   {
+    "tokens": 18432000,
+    "gpu_hours": 2.713628587126732,
+    "pflops": 155.856656719872,
+    "val_nats": 10.895254006326326,
+    "bits_per_byte": 3.666342902406925
+   },
+   {
+    "tokens": 19968000,
+    "gpu_hours": 2.9335359657473035,
+    "pflops": 168.844711446528,
+    "val_nats": 10.799334751340647,
+    "bits_per_byte": 3.6340652813880205
+   },
+   {
+    "tokens": 19998720,
+    "gpu_hours": 2.9395744791958065,
+    "pflops": 169.1044725410611,
+    "val_nats": 10.795628472889994,
+    "bits_per_byte": 3.632818088097804
+   }
+  ]
+ },
+ "people": [
+  {
+   "iq": 70,
+   "language": 0.4,
+   "held": 0.13,
+   "bits_per_byte": 3.3914041566346147,
+   "pattern_accuracy": 0.23679999999999998
+  },
+  {
+   "iq": 85,
+   "language": 0.51,
+   "held": 0.29000000000000004,
+   "bits_per_byte": 3.3521330207017193,
+   "pattern_accuracy": 0.23279999999999998
+  },
+  {
+   "iq": 100,
+   "language": 0.62,
+   "held": 0.45,
+   "bits_per_byte": 3.3414689576772467,
+   "pattern_accuracy": 0.23359999999999997
+  },
+  {
+   "iq": 115,
+   "language": 0.73,
+   "held": 0.61,
+   "bits_per_byte": 3.3389551948402043,
+   "pattern_accuracy": 0.23359999999999997
+  },
+  {
+   "iq": 130,
+   "language": 0.84,
+   "held": 0.77,
+   "bits_per_byte": 3.3374679606097546,
+   "pattern_accuracy": 0.23279999999999998
+  },
+  {
+   "iq": 145,
+   "language": 0.95,
+   "held": 0.9299999999999999,
+   "bits_per_byte": 3.3366371822306204,
+   "pattern_accuracy": 0.23199999999999998
+  },
+  {
+   "iq": "whole set",
+   "language": 1.0,
+   "held": 1.0,
+   "bits_per_byte": 3.3352965665058023,
+   "pattern_accuracy": 0.23279999999999998
+  }
+ ]
+}

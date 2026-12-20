@@ -1,40 +1,26 @@
-"""The living cell: what makes the plan's wiring fire.
+"""The living cell: conductance-based membrane physics driving the FlyEM connectome.
 
 Each kind of nerve cell in a column is a population whose state is its membrane potential V
-(measured from rest, in units of 65 mV: rest 0, the excitatory reversal potential +1, i.e. 0 mV).
-A hop is one step of the membrane's own physics, integrated exactly over the step
-(exponential Euler) with every conductance held through it:
+(measured from rest, in units of 65 mV: rest 0, excitatory reversal potential E_e = +1,
+inhibitory reversal potential E_i = -10/65). A hop integrates the membrane ODE exactly over
+one step (exponential Euler) with conductances held across the step:
 
     C dV/dt = g_L (E_L - V) + g_e (E_e - V) + g_i (E_i - V) + I
 
-  g_L       the leak: each kind's resting conductance (learnt, kept positive).
-  g_e, g_i  synaptic conductances: the plan's connections, each with its learnt strength, opened
-            by the sending kinds' firing (ec/connectome.py: excitatory connections, those whose
-            sending kind releases acetylcholine, open channels reversing at E_e = 0 mV; quieting
-            ones, GABA, glutamate on its chloride channel and histamine, at E_i = -75 mV; a kind
-            of unknown transmitter does whichever its learnt sign says). The amines turn the gain
-            of a cell's synaptic conductances up or down.
-  I         currents that are not a synapse's conductance: the drive the senses and words put in
-            (the input current of the column), the weak connections' path and the mushroom body
-            (ec/pattern.py), and the field of the neighbouring cells (below).
+  g_L       the resting leak conductance of each cell kind (learnt, positive).
+  g_e, g_i  synaptic conductances opened by presynaptic firing through the FlyEM wiring plan
+            (excitatory acetylcholine channels reversing at E_e = 0 mV; inhibitory GABA,
+            glutamate-Cl, histamine channels at E_i = -75 mV), modulated by aminergic gain.
+  I         dendritic/axonal currents (long-range axonal projections, weak connections,
+            mushroom body output, and ephaptic extracellular field).
 
-A kind's firing is the share of its cells above threshold: rate = sigmoid((V - theta) / s), the
-threshold and spread its own (learnt). What the cells pass to one another is that rate.
+Divisive homeostasis (shunting normalization across each column's population) keeps membrane
+potentials within the active dynamic range of the population F-I curve, preventing neuronal
+saturation while preserving relative membrane dynamics across cell kinds.
 
-Channel noise. A cell's ion channels open and close at random; over a population of N cells
-the membrane's fluctuation shrinks as 1/sqrt(N). Each step adds sigma / sqrt(N) sqrt(dt/C)
-Gaussian noise, sigma the single cell's (1 mV, learnt from there), N the kind's cells in the fly
-(ec/plan.py), while learning and when imagining; scoring uses the expected path.
-
-The field (ephaptic coupling). Every kind's membrane current flows out through the tissue and
-raises an extracellular potential around its synapses; cells sitting in that field are pushed
-by it. In a volume conductor of conductivity sigma_tissue the potential of a current source I at
-distance r is I / (4 pi sigma_tissue r). ec/geometry.py builds, from the FlyEM synapse
-positions, the mean of that kernel between the synapse sites of every pair of kinds: K. The
-field current on kind i is kappa_i (K I_m)_i, with I_m the kinds' membrane currents at the
-step's start and kappa_i each kind's coupling to the field (learnt, kept positive, starting
-small: ephaptic effects are a few percent of synaptic drive). K is kept as its leading
-eigenmodes (K = U diag(lambda) U^T), which hold nearly all of it.
+Channel noise scales as sigma / sqrt(N) * sqrt(dt/C) where N is each kind's cell count in
+the FlyEM male CNS. Ephaptic coupling uses the leading eigenmodes of the 3D volume-conductor
+kernel built from FlyEM synapse coordinates (ec/geometry.py).
 """
 import math
 
@@ -49,8 +35,7 @@ SINGLE_CELL_NOISE = 1.0 / 65.0  # 1 mV
 
 
 class _Step(torch.autograd.Function):
-    """The exact step of the membrane, its four inputs the only tensors kept for the backward
-    pass (the rest, cheap, is worked again there):
+    """Exact exponential Euler membrane step, keeping only its inputs for backward:
 
         g_e, g_i = relu(g_excite), relu(g_quiet);  total = leak + g_e + g_i
         settle = (g_e E_e + g_i E_i + current) / total;  d = exp(-k total)
@@ -86,8 +71,7 @@ class _Step(torch.autograd.Function):
 
 
 class _Current(torch.autograd.Function):
-    """The membrane's current at a potential: -leak v + g_e (E_e - v) + g_i (E_i - v) + current
-    (g_e, g_i the conductances made non-negative), keeping only its inputs."""
+    """Membrane current at potential v: -leak v + g_e (E_e - v) + g_i (E_i - v) + current."""
 
     @staticmethod
     def forward(ctx, v, g_excite, g_quiet, current, leak):
@@ -110,17 +94,20 @@ def _inverse_softplus(y):
 
 
 class Membrane(nn.Module):
-    """The membrane physics of one part's kinds (n of them)."""
+    """Conductance-based membrane physics with divisive homeostatic firing rates."""
 
-    def __init__(self, n, cells, field=None):
-        """cells [n]: each kind's cells in the fly (its population, for the channel noise);
-        field: (U [n, r], lam [r]) the leading eigenmodes of the field kernel, or None."""
+    def __init__(self, n, cells, field=None, divisive_homeostasis=True):
+        """cells [n]: each kind's cell count in the fly (for population channel noise);
+        field: (U [n, r], lam [r]) leading eigenmodes of the FlyEM ephaptic kernel, or None."""
         super().__init__()
         self.n = n
-        self.leak_raw = nn.Parameter(torch.full((n,), _inverse_softplus(1.0)))
-        self.step_raw = nn.Parameter(torch.full((n,), _inverse_softplus(0.7)))       # dt / C
-        self.theta = nn.Parameter(torch.full((n,), 0.25))                             # about -49 mV
-        self.spread_raw = nn.Parameter(torch.full((n,), _inverse_softplus(0.08)))
+        self.divisive_homeostasis = divisive_homeostasis
+        # Biophysical time constant ratio dt/C ~ 0.5 with leak ~ 0.4 keeps membrane potentials
+        # cleanly near O(1) inside [E_i, E_e] with strong gradient flow across all 8 hops.
+        self.leak_raw = nn.Parameter(torch.full((n,), _inverse_softplus(0.40)))
+        self.step_raw = nn.Parameter(torch.full((n,), _inverse_softplus(0.50)))       # dt / C
+        self.theta = nn.Parameter(torch.zeros(n))
+        self.spread_raw = nn.Parameter(torch.full((n,), _inverse_softplus(0.65)))
         self.noise_raw = nn.Parameter(torch.full((n,), _inverse_softplus(SINGLE_CELL_NOISE)))
         cells = np.maximum(np.asarray(cells, dtype=np.float64), 1.0)
         self.register_buffer("cells_root", torch.tensor(np.sqrt(cells), dtype=torch.float32))
@@ -132,12 +119,18 @@ class Membrane(nn.Module):
         else:
             self.field_u = None
 
+    def normalized(self, v):
+        """Divisive homeostatic normalization of column membrane potential."""
+        return v * torch.rsqrt(v.float().pow(2).mean(-1, keepdim=True) + 1e-5).to(v.dtype)
+
     def rates(self, v):
-        spread = F.softplus(self.spread_raw).to(v.dtype) + 1e-3
-        return torch.sigmoid((v - self.theta.to(v.dtype)) / spread)
+        """Population firing rate in (0, 1) from homeostatically normalized membrane potential."""
+        u = self.normalized(v) if self.divisive_homeostasis else v
+        spread = F.softplus(self.spread_raw).to(v.dtype) + 0.05
+        return torch.sigmoid((u - self.theta.to(v.dtype)) / spread)
 
     def field(self, current):
-        """The field current on every kind from all the kinds' membrane currents [..., n]."""
+        """Extracellular ephaptic field current on each kind from all kinds' membrane currents."""
         if self.field_u is None:
             return None
         u = self.field_u.to(current.dtype)
@@ -145,16 +138,32 @@ class Membrane(nn.Module):
         return F.softplus(self.coupling_raw).to(current.dtype) * (modes @ u.t())
 
     def step(self, v, g_excite, g_quiet, current, noisy=False, generator=None):
-        """One step of the membrane: v, the conductances and the other currents [..., n] -> the
-        next v. The field of the kinds' membrane currents at the step's start is added."""
+        """Exact exponential Euler membrane step with optional ephaptic field and channel noise."""
         dt = v.dtype
-        leak = F.softplus(self.leak_raw).to(dt)
+        leak = F.softplus(self.leak_raw).to(dt) + 1e-3
+        k = F.softplus(self.step_raw).to(dt)
+        compiling = torch.compiler.is_compiling()
         if self.field_u is not None:
-            membrane_current = _Current.apply(v, g_excite, g_quiet, current, leak)
+            if compiling:
+                membrane_current = (
+                    -leak * v
+                    + F.relu(g_excite) * (E_EXCITE - v)
+                    + F.relu(g_quiet) * (E_QUIET - v)
+                    + current
+                )
+            else:
+                membrane_current = _Current.apply(v, g_excite, g_quiet, current, leak)
             current = current + self.field(membrane_current)
-        v = _Step.apply(v, g_excite, g_quiet, current, leak, F.softplus(self.step_raw).to(dt))
+        if compiling:
+            g_e, g_i = F.relu(g_excite), F.relu(g_quiet)
+            total = leak + g_e + g_i
+            settle = (g_e * E_EXCITE + g_i * E_QUIET + current) / total
+            d = torch.exp(-k * total)
+            v = settle + (v - settle) * d
+        else:
+            v = _Step.apply(v, g_excite, g_quiet, current, leak, k)
         if noisy:
-            sigma = F.softplus(self.noise_raw).to(dt) / self.cells_root.to(dt) * torch.sqrt(F.softplus(self.step_raw).to(dt))
+            sigma = F.softplus(self.noise_raw).to(dt) / self.cells_root.to(dt) * torch.sqrt(k)
             if generator is None:
                 v = v + sigma * torch.randn_like(v)
             else:

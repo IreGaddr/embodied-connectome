@@ -1,18 +1,61 @@
 # Embodied Connectome
 
-The Embodied Connectome is the mind of Humanity's people (LostVale and HVAC Empire,
-`ragnavoxel/include/ragnavoxel/humanity/Mind.hpp`): a network laid out on the male fruit fly's
-traced nervous system (FlyEM male CNS v1.0: 11,751 kinds of nerve cell, 925,633 connections),
-predicting the next thought a level of concepts at a time (Next-Concept Modeling). This
-project tests one hypothesis about it:
+**Can a language model wired on a real nervous system compete with a Transformer?**
 
-> Can an Embodied Connectome outperform a traditional LLM?
+The Embodied Connectome is a neural network whose layout is taken from the traced nervous
+system of the male fruit fly (FlyEM male CNS v1.0: 11,751 cell types, 925,633 typed
+connections), scaled up toward human cortical geometry. Its cells have living conductance
+membranes, an ephaptic field couples them through 3D space, and the fly's own learning
+centre, the mushroom body, gives it a pattern recognition and discrimination circuit. It
+predicts text a level of concepts at a time (Next-Concept Modeling) and can be embodied in a
+simulated body that it learns to move.
 
-and grows for the test the synapse set it lacked: **pattern recognition and discrimination,
-for creativity and rationale**, on the fly's own learning centre, the mushroom body.
+This repository trains it on FineWeb-Edu, trains a Transformer baseline of the same size on the
+same data, and benchmarks both head to head on compression, pattern recognition,
+discrimination, reasoning and creativity. Everything runs on a single laptop: an RTX 4080
+Laptop GPU with 12 GB and 32 GB of RAM, streaming its data, one heavy job at a time.
 
-Everything trains and runs on one laptop (an RTX 4080 Laptop GPU with 12 GB, 32 GB of RAM),
-streaming its data, one heavy job at a time.
+The Embodied Connectome is also the mind of the people in the games LostVale and HVAC Empire,
+built on the Ragnavoxel engine.
+
+## Results so far
+
+From [`results/report.md`](results/report.md) (bits/byte: lower is better; tasks: accuracy):
+
+| Model | Params | Tokens | Bits/byte | Pattern | Discrimination | Reasoning |
+|---|---|---|---|---|---|---|
+| Embodied Connectome v3 + NCM polish (human-scaled) | 308 M | 129 M | 1.279 | 57.0 % | 73.2 % | 37.4 % |
+| Transformer baseline, matched tokens | 219 M | 133 M | 1.242 | 60.1 % | 76.4 % | 38.3 % |
+| SmolLM2-135M (reference, 2 T tokens) | 135 M | 2 T | 0.904 | 84.9 % | 87.5 % | 52.6 % |
+
+At matched training data the connectome comes within 3 % of the Transformer's compression and
+within about three points on every task, from a tiny fraction of the open models' data. The
+report also holds the ablations (what the living membranes, the human geometry, the ephaptic
+field and the body each add) and the embodied results.
+
+## Quick start
+
+```bash
+python -m venv .venv && . .venv/bin/activate
+pip install -r requirements.txt
+pytest -q tests
+```
+
+The fly connectome and wiring plan ship in `data/plan/`. Everything else is built or streamed
+locally:
+
+```bash
+python -m ec.geometry build-human      # 3D human-scaled geometry -> data/plan/human_geometry.npz
+python -m ec.train_codec --help        # the concept codec (tokenizer of thoughts)
+python -m ec.train_mind --help         # the Embodied Connectome
+python -m ec.train_transformer --help  # the Transformer baseline
+python -m ec.bench.run --help          # the benchmark
+python -m ec.report                    # results/report.md from results/ and the runs
+```
+
+`scripts/train_v2.sh` runs the whole pipeline end to end (tests, codec, training, benchmark),
+and `scripts/watchdog.py` stops a run whose loss diverges or that hangs. The embodied lessons
+(`data/lessons/*.rvml`) are recorded from the Ragnavoxel engine and are not included here.
 
 ## What is where
 
@@ -69,3 +112,11 @@ the winners are chosen, so patterns past the obvious ones fire. Rationale weighs
 candidates against the conventional thought and takes a breach only when its valence wins by a
 margin that shrinks as creativity grows: a rule broken on purpose, for what it wins, as
 `humanity/Reasoning.hpp` has it for chess.
+
+## Data and credit
+
+The connectome in `data/plan/` is derived from the male CNS connectome v1.0 of the FlyEM Project
+at HHMI's Janelia Research Campus and collaborators (S. Berg et al., "Sexual dimorphism in the
+complete connectome of the Drosophila male central nervous system", bioRxiv 2025), used under
+CC BY 4.0; see [`data/plan/LICENSE.txt`](data/plan/LICENSE.txt) for what was changed. Text
+comes from FineWeb-Edu, streamed from Hugging Face.

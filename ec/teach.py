@@ -1,31 +1,30 @@
-"""Stretches of the corpus made into what the Embodied Connectome is taught from: the thoughts'
-codes (the tokenizer of thoughts, frozen), the memories, the heard pieces, the thought so far
-for every level, and the near misses rationale is taught on."""
-import numpy as np
+"""Prepares corpus stretches for unified Connectome + NCM + Rationale training.
+
+For each stretch of `thoughts * 24` tokens:
+  - Causal token inputs `tokens` and fill mask `fill` (for exact next-token likelihood).
+  - Sampled target thoughts `ncm_indices` with their frozen NCM codec codes (`ncm_targets`),
+    corrupted-prefix `ncm_so_far` (robustness to early-level slips during parallel NCM
+    generation, arXiv:2610.14162), and clean latents.
+  - Positive & near-miss candidate thoughts (token perturbations, mixed-level concepts, and
+    other thoughts) for symmetric Mushroom Body rationale (MBON valence) training.
+"""
 import torch
 
-from .codec import LENGTH, LEVELS, THOUGHT_LEVELS, Codec, stretch
+from .codec import LENGTH, LEVELS, Codec
 from .data import fill_mask
-from .mind import PIECES
-
-NEAR_MISS, MIXED, ANOTHER = 0, 1, 2
 
 
 def load_codec(path, device="cuda"):
     s = torch.load(path, weights_only=False, map_location="cpu")
-    codec = Codec(**s["config"])
+    cfg = dict(s["config"])
+    valid = {k: v for k, v in cfg.items() if k in ("vocab", "width", "latent", "codes", "layers", "heads", "levels", "use_refiners")}
+    codec = Codec(**valid)
     codec.load_state_dict(s["model"])
     return codec.to(device).eval().requires_grad_(False)
 
 
-def running_of(codec, ids):
-    """For each of the eight levels, what the codes before it add up to [N, LENGTH, latent]."""
-    return codec.running(ids)
-
-
 def perturb(tokens, g, vocab_pool):
-    """A near miss of each thought: a few of its pieces changed (two swapped, one to three put
-    in from elsewhere, or one left out and the rest moved up)."""
+    """Create a near-miss thought by swapping adjacent tokens, substituting 1-3 tokens, or deleting 1."""
     t = tokens.clone()
     n = t.shape[0]
     how = torch.randint(0, 3, (n,), generator=g)
@@ -45,75 +44,84 @@ def perturb(tokens, g, vocab_pool):
 
 
 class Teacher:
-    def __init__(self, codec, thoughts, negatives, corrupt=0.5, seed=5):
-        self.codec, self.thoughts, self.negatives, self.corrupt = codec, thoughts, negatives, corrupt
+    def __init__(self, codec, thoughts, ncm_thoughts=3, negatives=2, corrupt=0.4, seed=5):
+        self.codec = codec
+        self.thoughts = thoughts
+        self.ncm_thoughts = ncm_thoughts
+        self.negatives = negatives
+        self.corrupt = corrupt
         self.g = torch.Generator().manual_seed(seed)
 
     @torch.no_grad()
     def lesson(self, tokens, device="cuda"):
-        """tokens [B, thoughts*24] -> the mind's inputs and what it should answer."""
+        """tokens [B, thoughts * 24] -> dict for token stream, NCM concept stream, and rationale."""
         b = tokens.shape[0]
         s = self.thoughts
-        t = tokens.view(b, s, LENGTH).to(device)
-        flat = t.reshape(b * s, LENGTH)
-        with torch.autocast("cuda", dtype=torch.bfloat16):
-            ids, total = self.codec.codes_of(flat)
-        total = total.float().view(b, s, LENGTH, -1)
-        ids = [i.view(b, s, -1) for i in ids]
-        memory = total[:, :-1]
-        heard = t[:, :-1]
-        targets = [i[:, 1:] for i in ids] + [t[:, 1:]]
-        true_ids = [i[:, 1:].reshape(b * (s - 1), -1) for i in ids]
-        so_ids = [i.clone() for i in true_ids]
-        if self.corrupt > 0:
-            # (as the game's trainer: on some thoughts the levels so far hold a few wrong codes,
-            # so that a thought imagined level by level is not thrown by an early slip)
-            n = so_ids[0].shape[0]
-            on = (torch.rand(n, 1, device=device) < self.corrupt)
-            for level, code in enumerate(so_ids):
-                rate = torch.rand(n, 1, device=device) * 0.3 * (1.0 - level / len(LEVELS)) * on
-                wrong = torch.rand(code.shape, device=device) < rate
-                code[wrong] = torch.randint(0, self.codec.codes, (int(wrong.sum()),), device=device)
-        so_far = [r.view(b, s - 1, LENGTH, -1) for r in self.codec.running(so_ids)]
-        when = torch.arange(1, s, device=device)
-        valence_label = torch.ones(b, s - 1, device=device)
-        spoken = t[:, 1:]                                   # each target thought's own pieces
-        if self.negatives:
-            # Near misses come in as more groups of the stretch, each standing in for one of its
-            # thoughts (the same places in every row, as the columns' sight is one for the batch).
-            k = self.negatives
-            rows = torch.arange(b, device=device)[:, None]
-            pick = torch.randint(1, s, (k,), generator=self.g).to(device)[None, :].expand(b, k)
-            kind = torch.randint(0, 3, (b, k), generator=self.g).to(device)
-            other_b = torch.randint(0, b, (b, k), generator=self.g).to(device)
-            other_s = torch.randint(1, s, (b, k), generator=self.g).to(device)
-            same = (other_b == rows) & (other_s == pick)
-            other_s = torch.where(same, (other_s % (s - 1)) + 1, other_s)
-            truth = t[rows, pick]                                                            # [B, K, LENGTH]
-            near = perturb(truth.reshape(-1, LENGTH).cpu(), self.g, flat.reshape(-1).cpu()).to(device).view(b, k, LENGTH)
+        t_full = tokens.to(device)
+        t = t_full.view(b, s, LENGTH)
+        fill = fill_mask(t_full)
+
+        # Pick target thoughts (1..s-1) to train NCM block-causal prediction on this step.
+        n_pick = min(self.ncm_thoughts, s - 1) if self.ncm_thoughts > 0 else 0
+        ncm_items = []
+        if n_pick > 0:
+            chosen_idx = torch.randperm(s - 1, generator=self.g)[:n_pick].tolist()
+            chosen_idx = [i + 1 for i in sorted(chosen_idx)]
+            sel = torch.stack([t[:, idx] for idx in chosen_idx], dim=1)             # [B, n_pick, 24]
+            flat = sel.reshape(b * n_pick, LENGTH)
             with torch.autocast("cuda", dtype=torch.bfloat16):
-                near_ids, _ = self.codec.codes_of(near.reshape(-1, LENGTH))
-            cut = torch.randint(1, len(LEVELS), (b, k), generator=self.g).to(device)
-            neg_ids = []
-            differs = torch.zeros(b, k, dtype=torch.bool, device=device)
-            for level in range(len(LEVELS)):
-                own = ids[level][rows, pick]
-                other = ids[level][other_b, other_s]
-                nm = near_ids[level].view(b, k, -1)
-                mixed = torch.where((level >= cut)[..., None], other, own)
-                code = torch.where((kind == NEAR_MISS)[..., None], nm, torch.where((kind == MIXED)[..., None], mixed, other))
-                differs |= (code != own).any(-1)
-                neg_ids.append(code)
-            neg_so = [r.view(b, k, LENGTH, -1) for r in self.codec.running([c.reshape(b * k, -1) for c in neg_ids])]
-            so_far = [torch.cat([a, n], 1) for a, n in zip(so_far, neg_so)]
-            heard = torch.cat([heard, t[rows, pick - 1]], 1)
-            # what a near miss says: its pieces; another's thought, the other's; a mix of codes,
-            # the true pieces (its codes are what is wrong)
-            said = torch.where((kind == NEAR_MISS)[..., None], near, torch.where((kind == ANOTHER)[..., None], t[other_b, other_s], truth))
-            spoken = torch.cat([spoken, said], 1)
-            when = torch.cat([when, pick[0]])
-            # (a near miss whose codes all came out as the truth's is no miss: -1, not taught)
-            valence_label = torch.cat([valence_label, torch.where(differs, 0.0, -1.0)], 1)
-        fill = fill_mask(t[:, 1:].reshape(b, -1)).view(b, s - 1, LENGTH)
-        return {"memory": memory, "heard": heard, "so_far": so_far, "when": when, "targets": targets, "valence": valence_label, "fill": fill,
-                "spoken": spoken, "memory_pieces": t[:, :-1]}
+                ids, latents = self.codec.codes_of(flat)
+            latents = latents.float().view(b, n_pick, LENGTH, -1)
+            so_ids = [c.clone() for c in ids]
+            if self.corrupt > 0:
+                n = so_ids[0].shape[0]
+                on = torch.rand(n, 1, device=device) < self.corrupt
+                for lv, code in enumerate(so_ids):
+                    rate = torch.rand(n, 1, device=device) * 0.25 * (1.0 - lv / len(self.codec.levels)) * on
+                    wrong = torch.rand(code.shape, device=device) < rate
+                    if wrong.any():
+                        code[wrong] = torch.randint(0, self.codec.codes, (int(wrong.sum()),), device=device)
+            running = self.codec.running(so_ids)
+            ids_by_pick = [c.view(b, n_pick, -1) for c in ids]
+            run_by_pick = [r.float().view(b, n_pick, LENGTH, -1) for r in running]
+            for j, idx in enumerate(chosen_idx):
+                ncm_items.append({
+                    "thought_idx": idx,
+                    "targets": [c[:, j] for c in ids_by_pick],
+                    "so_far": [r[:, j] for r in run_by_pick],
+                    "tokens": t[:, idx],
+                    "latent": latents[:, j],
+                })
+
+        # Build symmetric positive / negative near-miss pairs for Mushroom Body rationale.
+        rationale_items = []
+        if self.negatives > 0 and ncm_items:
+            k_neg = min(self.negatives, len(ncm_items))
+            pool = t_full.reshape(-1).cpu()
+            for j in range(k_neg):
+                item = ncm_items[j]
+                idx = item["thought_idx"]
+                pos_tok = item["tokens"]
+                pos_lat = item["latent"]
+                # Half token near-misses, half mismatched real thoughts from elsewhere in batch/stretch
+                if int(torch.randint(0, 2, (1,), generator=self.g)) == 0:
+                    neg_tok = perturb(pos_tok.cpu(), self.g, pool).to(device)
+                else:
+                    other_idx = (idx % (s - 1)) + 1
+                    if other_idx == idx:
+                        other_idx = 1 if idx > 1 else s - 1
+                    shift = 1 if b > 1 else 0
+                    neg_tok = torch.roll(t[:, other_idx], shifts=shift, dims=0)
+                with torch.autocast("cuda", dtype=torch.bfloat16):
+                    _, neg_lat = self.codec.codes_of(neg_tok)
+                differs = (neg_tok != pos_tok).any(dim=-1)
+                rationale_items.append({
+                    "thought_idx": idx,
+                    "pos_tokens": pos_tok,
+                    "pos_latent": pos_lat,
+                    "neg_tokens": neg_tok,
+                    "neg_latent": neg_lat.float(),
+                    "neg_valid": differs,
+                })
+
+        return {"tokens": t_full, "fill": fill, "ncm": ncm_items, "rationale": rationale_items}

@@ -1,18 +1,12 @@
-"""The control for the connectome: the same mind (the same columns, the same sight masks, the
-same thought-code objective and readouts) with the brain's hops replaced by standard transformer
-blocks over dense column vectors. Trained on the same lessons, it tells apart what the
-connectome's wiring costs or gives from what the objective and layout do.
-
-A column is a vector of `width` numbers. A hop is pre-norm multi-head attention under the
-mind's masks (memory columns see the memory of thoughts no later than their own; a group's
-columns see the memory before its thought and the columns of their group that the levels allow),
-then a SwiGLU feed-forward, each added to the column.
-"""
+"""Standard Transformer control hop (ec/dense.py) with the same forward_seq interface as
+BrainHop, for clean ablations of the FlyEM connectome + membrane physics vs standard dense blocks."""
 import math
 
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
+
+from .connectome import apply_rope
 
 
 class RMSNorm(nn.Module):
@@ -41,45 +35,27 @@ class DenseHop(nn.Module):
         for lin in (self.out, self.down):
             nn.init.normal_(lin.weight, std=0.02 / math.sqrt(2 * depth))
 
-    def _heads(self, x):
-        """x [B, L, width] -> q, k, v [B, H, L, head]."""
-        b, l, _ = x.shape
-        q, k, v = self.qkv(x).view(b, l, 3, self.heads, self.head).permute(2, 0, 3, 1, 4)
-        return q, k, v
+    def rates(self, x):
+        return self.norm1(x)
 
-    def _feed(self, x):
-        h = self.norm2(x)
-        return x + self.down(F.silu(self.gate(h)) * self.up(h))
-
-    def _merge(self, o):
-        b, h, l, d = o.shape
-        return self.out(o.transpose(1, 2).reshape(b, l, h * d))
-
-    def memory_only(self, x_mem, masks, threshold=256, pattern=None, pattern_state=None):
-        """The hop for the memory columns alone. -> next state, and the (q, k, v) the groups read."""
-        q, k, v = self._heads(self.norm1(x_mem))
-        o = F.scaled_dot_product_attention(q, k, v, attn_mask=masks["mm"].to(q.dtype))
-        return self._feed(x_mem + self._merge(o)), (k, v)
-
-    def forward(self, x_mem, x_grp, masks, threshold=256, pattern=None, pattern_state=None, r_mem=None):
-        """x_mem [B, R, W] (None: worked before, and r_mem holds its keys and values at this hop),
-        x_grp [B, T, G, W] -> the next states of both."""
-        b, t, g, w = x_grp.shape
-        live = x_mem is not None
-        if live:
-            x_mem, (k_mem, v_mem) = self.memory_only(x_mem, masks)
-        else:
-            k_mem, v_mem = r_mem
-        q, k, v = self._heads(self.norm1(x_grp.reshape(b, t * g, w)))
-        r = k_mem.shape[2]
-        q5 = q.reshape(b, self.heads, t, g, self.head)
-        k5 = k.reshape(b, self.heads, t, g, self.head)
-        v5 = v.reshape(b, self.heads, t, g, self.head)
-        scale = 1.0 / math.sqrt(self.head)
-        own = q5 @ k5.transpose(-1, -2) * scale + masks["gg"].to(q.dtype)                     # [B, H, T, G, G]
-        seen = torch.einsum("bhtgd,bhrd->bhtgr", q5, k_mem) * scale + masks["gm"].to(q.dtype)[None, None, :, None, :]
-        a = torch.softmax(torch.cat([seen, own], -1).float(), dim=-1).to(q.dtype)
-        o = torch.einsum("bhtgr,bhrd->bhtgd", a[..., :r], v_mem) + a[..., r:] @ v5
-        x_grp = x_grp + self._merge(o.reshape(b, self.heads, t * g, self.head)).reshape(b, t, g, w)
-        x_grp = self._feed(x_grp)
-        return x_mem, x_grp
+    def forward_seq(self, x, cos=None, sin=None, attn_mask=None, is_causal=False, threshold=256,
+                    pattern=None, pattern_state=None, kv_prefix=None, return_kv=False, extra=None):
+        b, l, w = x.shape
+        h = self.norm1(x)
+        q, k, v = self.qkv(h).view(b, l, 3, self.heads, self.head).permute(2, 0, 3, 1, 4)
+        if cos is not None:
+            q = apply_rope(q, cos, sin)
+            k = apply_rope(k, cos, sin)
+        k_new, v_new = k, v
+        if kv_prefix is not None:
+            k = torch.cat([kv_prefix[0], k], dim=2)
+            v = torch.cat([kv_prefix[1], v], dim=2)
+        if attn_mask is not None and attn_mask.dtype != torch.bool:
+            attn_mask = attn_mask.to(q.dtype)
+        o = F.scaled_dot_product_attention(q, k, v, attn_mask=attn_mask, is_causal=is_causal)
+        x = x + self.out(o.transpose(1, 2).reshape(b, l, w))
+        h2 = self.norm2(x)
+        x = x + self.down(F.silu(self.gate(h2)) * self.up(h2))
+        if return_kv:
+            return x, (k_new, v_new)
+        return x

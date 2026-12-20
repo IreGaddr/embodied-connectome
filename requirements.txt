@@ -1,0 +1,10 @@
+# Developed on Python 3.14 with an NVIDIA GPU (CUDA 13.2)
+torch>=2.15
+triton>=3.9
+numpy>=2.5
+tokenizers>=0.23
+transformers>=5.27
+huggingface_hub>=2.7
+pandas>=3.1
+pyarrow>=26
+pytest>=9.2

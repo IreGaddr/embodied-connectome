@@ -62,6 +62,90 @@ class Schedule:
         return self.peak * (self.floor + (1.0 - self.floor) * 0.5 * (1.0 + np.cos(np.pi * f)))
 
 
+class TargetSchedule:
+    """Target-loss / plateau Warmup-Stable-Decay (WSD) schedule.
+
+    Holds constant `peak` LR after warmup until a validation target (`target_nats`),
+    plateau (`patience`), or safety cap triggers a short cosine cooldown down to `peak * floor`.
+    Fully serializable via `.state()` / `.restore()` so runs resume cleanly across restarts
+    and can branch from pre-cooldown `stable.pt` to push to a lower target later."""
+
+    def __init__(self, peak, warmup=200, floor=0.05, cooldown_frac=0.12, min_cooldown=100, cooldown_steps=0):
+        self.peak = float(peak)
+        self.warmup = max(1, int(warmup))
+        self.floor = float(floor)
+        self.cooldown_frac = float(cooldown_frac)
+        self.min_cooldown = max(1, int(min_cooldown))
+        self.cooldown_steps = int(cooldown_steps)
+        self.phase = "stable"
+        self.cooldown_start = None
+        self.cooldown_len = 0
+        self.trigger_reason = None
+        self.best_val = float("inf")
+        self.bad_evals = 0
+
+    def __call__(self, step):
+        if step < self.warmup:
+            return self.peak * (step + 1) / self.warmup
+        if self.phase == "stable" or self.cooldown_start is None:
+            return self.peak
+        f = min(1.0, max(0.0, (step - self.cooldown_start) / max(1.0, float(self.cooldown_len))))
+        return self.peak * (self.floor + (1.0 - self.floor) * 0.5 * (1.0 + np.cos(np.pi * f)))
+
+    def start_cooldown(self, step, reason):
+        """Enter cooldown at `step`. Returns True if this call newly triggered cooldown."""
+        if self.phase != "stable":
+            return False
+        self.phase = "cooldown"
+        self.cooldown_start = int(step)
+        self.cooldown_len = (
+            self.cooldown_steps if self.cooldown_steps > 0
+            else max(self.min_cooldown, int(round(max(1, step) * self.cooldown_frac)))
+        )
+        self.trigger_reason = str(reason)
+        return True
+
+    def observe_val(self, step, val_nats, target_nats=0.0, patience=0, min_delta=0.005):
+        """Record a validation loss; returns True if cooldown was just triggered."""
+        improved = val_nats < (self.best_val - min_delta)
+        if val_nats < self.best_val:
+            self.best_val = float(val_nats)
+        if improved:
+            self.bad_evals = 0
+        else:
+            self.bad_evals += 1
+        if self.phase != "stable":
+            return False
+        if target_nats > 0.0 and val_nats <= target_nats:
+            return self.start_cooldown(step, f"target_nats({val_nats:.3f}<={target_nats:.3f})")
+        if patience > 0 and self.bad_evals >= patience:
+            return self.start_cooldown(step, f"plateau({self.bad_evals}_evals,best={self.best_val:.3f})")
+        return False
+
+    def finished(self, step):
+        return self.phase == "cooldown" and self.cooldown_start is not None and step >= self.cooldown_start + self.cooldown_len
+
+    def state(self):
+        return {
+            "phase": self.phase,
+            "cooldown_start": self.cooldown_start,
+            "cooldown_len": self.cooldown_len,
+            "trigger_reason": self.trigger_reason,
+            "best_val": self.best_val,
+            "bad_evals": self.bad_evals,
+        }
+
+    def restore(self, s):
+        if not s:
+            return
+        self.phase = s.get("phase", "stable")
+        self.cooldown_start = s.get("cooldown_start")
+        self.cooldown_len = int(s.get("cooldown_len", 0))
+        self.trigger_reason = s.get("trigger_reason")
+        self.best_val = float(s.get("best_val", float("inf")))
+        self.bad_evals = int(s.get("bad_evals", 0))
+
+
 class Batches:
     """Stretches of `length` pieces from random thought boundaries of a split's aligned stream
     (seeded, resumable)."""

@@ -1,0 +1,99 @@
+{
+ "model": "SmolLM2-135M",
+ "kind": "open",
+ "parameters": {
+  "total": 134515008
+ },
+ "bits_per_byte": 0.9039816562450373,
+ "bits_seconds": 6.944671869277954,
+ "tasks": {
+  "pattern_letters": {
+   "items": 188,
+   "accuracy": 0.6968085106382979,
+   "accuracy_raw": 0.6968085106382979,
+   "accuracy_norm": 0.6968085106382979
+  },
+  "pattern_numbers": {
+   "items": 188,
+   "accuracy": 0.8297872340425532,
+   "accuracy_raw": 0.8297872340425532,
+   "accuracy_norm": 0.8297872340425532
+  },
+  "pattern_motifs": {
+   "items": 188,
+   "accuracy": 0.9361702127659575,
+   "accuracy_raw": 0.9361702127659575,
+   "accuracy_norm": 0.9042553191489362
+  },
+  "pattern_induction": {
+   "items": 188,
+   "accuracy": 0.9627659574468085,
+   "accuracy_raw": 0.9627659574468085,
+   "accuracy_norm": 0.9574468085106383
+  },
+  "pattern_analogy": {
+   "items": 188,
+   "accuracy": 0.8191489361702128,
+   "accuracy_raw": 0.8191489361702128,
+   "accuracy_norm": 0.8351063829787234
+  },
+  "blimp": {
+   "items": 50250,
+   "accuracy": 0.7949253731343283,
+   "accuracy_raw": 0.7949253731343283,
+   "accuracy_norm": 0.7600995024875622
+  },
+  "corpus_near_miss": {
+   "items": 750,
+   "accuracy": 0.956,
+   "accuracy_raw": 0.956,
+   "accuracy_norm": 0.9626666666666667
+  },
+  "arc_easy": {
+   "items": 1782,
+   "accuracy": 0.6273849607182941,
+   "accuracy_raw": 0.6318742985409652,
+   "accuracy_norm": 0.6273849607182941
+  },
+  "arc_challenge": {
+   "items": 879,
+   "accuracy": 0.2821387940841866,
+   "accuracy_raw": 0.26621160409556316,
+   "accuracy_norm": 0.2821387940841866
+  },
+  "piqa": {
+   "items": 1379,
+   "accuracy": 0.6845540246555475,
+   "accuracy_raw": 0.6722262509064539,
+   "accuracy_norm": 0.6845540246555475
+  },
+  "hellaswag": {
+   "items": 7532,
+   "accuracy": 0.43428040361125864,
+   "accuracy_raw": 0.35435475305363784,
+   "accuracy_norm": 0.43428040361125864
+  },
+  "winogrande": {
+   "items": 951,
+   "accuracy": 0.5068349106203995,
+   "accuracy_raw": 0.5068349106203995,
+   "accuracy_norm": 0.5068349106203995
+  },
+  "sciq": {
+   "items": 750,
+   "accuracy": 0.8373333333333334,
+   "accuracy_raw": 0.8373333333333334,
+   "accuracy_norm": 0.8466666666666667
+  },
+  "openbookqa": {
+   "items": 375,
+   "accuracy": 0.312,
+   "accuracy_raw": 0.25333333333333335,
+   "accuracy_norm": 0.312
+  }
+ },
+ "tasks_seconds": 90.52326035499573,
+ "lambada_nats_per_word": 1.78136521953918,
+ "creativity_seconds": 1544.7401497364044,
+ "bench_seconds": 1661.291140794754
+}

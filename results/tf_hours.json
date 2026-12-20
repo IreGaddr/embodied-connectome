@@ -1,0 +1,121 @@
+{
+ "model": "tf_hours",
+ "kind": "transformer",
+ "parameters": {
+  "total": 219186176,
+  "embedding": 16777216,
+  "non_embedding": 202408960
+ },
+ "training": {
+  "gpu_hours": 1.333519191013442,
+  "energy_kwh": 0.18863506155672113,
+  "pflops": 186.78793012615577,
+  "tokens": 132636416,
+  "settings": {
+   "name": "tf_hours",
+   "size": "param",
+   "tokens": 0,
+   "hours": 14.66,
+   "snapshots": "1228,6212",
+   "branch_from": "",
+   "branch_step": 0,
+   "stop_after": 0,
+   "micro": 16,
+   "accumulate": 2,
+   "rate": 0.0006,
+   "val_every": 250,
+   "total_tokens": 1617989106
+  }
+ },
+ "bits_per_byte": 1.2421678816847985,
+ "bits_seconds": 3.427415370941162,
+ "tasks": {
+  "pattern_letters": {
+   "items": 188,
+   "accuracy": 0.44148936170212766,
+   "accuracy_raw": 0.44148936170212766,
+   "accuracy_norm": 0.44148936170212766
+  },
+  "pattern_numbers": {
+   "items": 188,
+   "accuracy": 0.35106382978723405,
+   "accuracy_raw": 0.35106382978723405,
+   "accuracy_norm": 0.35106382978723405
+  },
+  "pattern_motifs": {
+   "items": 188,
+   "accuracy": 0.824468085106383,
+   "accuracy_raw": 0.824468085106383,
+   "accuracy_norm": 0.8138297872340425
+  },
+  "pattern_induction": {
+   "items": 188,
+   "accuracy": 0.925531914893617,
+   "accuracy_raw": 0.925531914893617,
+   "accuracy_norm": 0.9095744680851063
+  },
+  "pattern_analogy": {
+   "items": 188,
+   "accuracy": 0.4627659574468085,
+   "accuracy_raw": 0.4627659574468085,
+   "accuracy_norm": 0.5478723404255319
+  },
+  "blimp": {
+   "items": 50250,
+   "accuracy": 0.7179502487562189,
+   "accuracy_raw": 0.7179502487562189,
+   "accuracy_norm": 0.676179104477612
+  },
+  "corpus_near_miss": {
+   "items": 750,
+   "accuracy": 0.8106666666666666,
+   "accuracy_raw": 0.8106666666666666,
+   "accuracy_norm": 0.8453333333333334
+  },
+  "arc_easy": {
+   "items": 1782,
+   "accuracy": 0.3490460157126824,
+   "accuracy_raw": 0.35858585858585856,
+   "accuracy_norm": 0.3490460157126824
+  },
+  "arc_challenge": {
+   "items": 879,
+   "accuracy": 0.23777019340159272,
+   "accuracy_raw": 0.18088737201365188,
+   "accuracy_norm": 0.23777019340159272
+  },
+  "piqa": {
+   "items": 1379,
+   "accuracy": 0.5620014503263234,
+   "accuracy_raw": 0.5678027556200145,
+   "accuracy_norm": 0.5620014503263234
+  },
+  "hellaswag": {
+   "items": 7532,
+   "accuracy": 0.27124269782262345,
+   "accuracy_raw": 0.2691184280403611,
+   "accuracy_norm": 0.27124269782262345
+  },
+  "winogrande": {
+   "items": 951,
+   "accuracy": 0.5036803364879074,
+   "accuracy_raw": 0.5036803364879074,
+   "accuracy_norm": 0.5036803364879074
+  },
+  "sciq": {
+   "items": 750,
+   "accuracy": 0.5186666666666667,
+   "accuracy_raw": 0.5186666666666667,
+   "accuracy_norm": 0.49466666666666664
+  },
+  "openbookqa": {
+   "items": 375,
+   "accuracy": 0.23733333333333334,
+   "accuracy_raw": 0.16266666666666665,
+   "accuracy_norm": 0.23733333333333334
+  }
+ },
+ "tasks_seconds": 221.2544140815735,
+ "lambada_nats_per_word": 6.89346608024328,
+ "bench_seconds": 250.72120118141174
+}

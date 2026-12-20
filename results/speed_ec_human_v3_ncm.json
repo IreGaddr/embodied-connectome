@@ -1,0 +1,23 @@
+{
+  "mind": "ec_human_v3_ncm",
+  "context_tokens": 192,
+  "thought_tokens": 24,
+  "connectome_ncm_8step": {
+    "ms_per_thought": 225.07,
+    "tokens_per_sec": 106.64
+  },
+  "connectome_ncm_8step_with_rationale": {
+    "ms_per_thought": 249.67,
+    "tokens_per_sec": 96.13
+  },
+  "connectome_ar_24step_kv": {
+    "ms_per_thought": 555.94,
+    "tokens_per_sec": 43.17
+  },
+  "ncm_vs_ar_speedup": 2.47,
+  "transformer": "tf_hours",
+  "transformer_ar_24step": {
+    "ms_per_thought": 178.66,
+    "tokens_per_sec": 134.33
+  }
+}

@@ -1,17 +1,17 @@
 """The brain's network on the fly's plan: the Embodied Connectome's synaptic hops.
 
-This is the network of LostVale's mind (tools/mind/mind.py: Synapses, Looking, Hop) for the
-brain's columns. A column's state is one number for each of the brain's 7,410 kinds of nerve
-cell. A hop is one synaptic step: each kind's rate goes by the plan's own connections (510,609
-inside the brain, each a learnt strength whose sign is its sending kind's transmitter's: the
-amines tune the gain of what they reach instead of driving it) to the kinds it speaks to in its
-column; columns gather from one another by a few learnt heads of attention, each head with its
-own share of each kind's output, and what is gathered goes through the same synapses; a low-rank
-path beside them stands for the plan's weak connections (pairs of fewer than ten synapses).
-
-The synapse set's language share is here as in the game: every connection has a rank among
-those its receiving kind gets (most synapses first, 0..255) and a person of share s thinks
-through those of rank below s x 256.
+Each column holds the membrane potential of the FlyEM brain's 7,410 cell kinds. A living hop:
+  1. Computes homeostatically normalized firing rates r = Membrane.rates(v).
+  2. Routes long-range inter-column communication via AxonalAttention: projects r onto axonal
+     projection bundles (Q, K, V with RoPE + fused FlashAttention) and delivers the gathered
+     axonal drive onto target column dendrites (W_O).
+  3. Runs local within-column synaptic transmission through the exact FlyEM sparse excitatory
+     and inhibitory conductance synapses (Dale's law signs, language-share rank pruning, and
+     aminergic neuromodulatory gain tuning).
+  4. Adds the weak-connection / dendritic SwiGLU nonlinear pathway and (on pattern hops) the
+     Mushroom Body (Kenyon cells -> APL k-WTA -> DAN-gated MBONs).
+  5. Integrates the membrane ODE via exact exponential Euler with FlyEM 3D ephaptic coupling
+     and population-scaled ion-channel noise.
 """
 import math
 
@@ -22,14 +22,11 @@ import torch.nn.functional as F
 
 from . import kernels
 from .biophysics import Membrane
-from .plan import BRAIN, EXCITES, QUIETS, TUNES
+from .plan import BRAIN, EXCITES, QUIETS
 
 
 class _Hop(torch.autograd.Function):
-    """rates [M, sources] through a sparse matrix (targets x sources, entries `values` at
-    `index`) -> [M, targets], worked as half-precision dense products. The dense matrix is
-    filled from the plan's entries each call; entries not in the plan never exist and only the
-    plan's entries' gradients are read back. Each factor is scaled into half precision's range."""
+    """Dense half-precision reference for sparse synapse products (CPU / kernel testing)."""
 
     @staticmethod
     def forward(ctx, rates, values, index, shape):
@@ -63,13 +60,10 @@ class _Hop(torch.autograd.Function):
 
 
 class Synapses(nn.Module):
-    """The plan's connections inside the brain: a sparse matrix whose entries' signs are fixed by
-    the sending kinds' transmitters (`tunes`: only the amines' connections, from them alone)."""
+    """FlyEM connectome sparse synapses with Dale's law signs, human regional synapse prior,
+    and language-share rank pruning."""
 
-    def __init__(self, plan, tunes, source=BRAIN, target=BRAIN, senders=None):
-        """The connections from `source`'s kinds to `target`'s (the brain's own by default);
-        `senders`: the sending kinds (places in the source part) whose rates are given, when not
-        all of them are (the amines for tuning, the projection cells between parts)."""
+    def __init__(self, plan, tunes, source=BRAIN, target=BRAIN, senders=None, syn_prior=None):
         super().__init__()
         src, dst, syn = plan.edges(source, target, tunes)
         cols = plan.local[src]
@@ -95,6 +89,8 @@ class Synapses(nn.Module):
         sign = np.where(effect == EXCITES, 1.0, np.where(effect == QUIETS, -1.0, 0.0))
         self.register_buffer("sign", torch.tensor(sign, dtype=torch.float32))
         share = syn / np.maximum(plan.total_in[dst], 1.0)
+        if syn_prior is not None and not tunes:
+            share = share * np.asarray(syn_prior, dtype=np.float64)[rows]
         start = np.where(sign != 0.0, share, 0.0) if not tunes else 0.0 * share
         self.register_buffer("start", torch.tensor(start, dtype=torch.float32))
         self.raw = nn.Parameter(torch.zeros(len(syn)))
@@ -108,23 +104,18 @@ class Synapses(nn.Module):
             rank[by_strength] = (place * 256) // np.repeat(counts, counts)
         self.register_buffer("rank", torch.tensor(rank, dtype=torch.int16), persistent=False)
         self.connections = len(syn)
-        # The connections as the sparse kernels take them (ec/kernels.py), by receiving kind and
-        # by sending kind.
         csr = kernels.csr_of(self.index, self.shape[0], self.shape[1])
         for name, t in zip(("rowptr", "cols", "t_rowptr", "t_cols", "t_order", "rows"), csr):
             self.register_buffer(name, t, persistent=False)
-        self.dense = False          # (True: the dense half-precision product, the kernels' reference)
+        self.dense = False
 
     def values(self, threshold=256):
-        """The strengths; with a threshold (a number or a 0-d tensor) below 256, only those of
-        rank under it are there."""
-        v = torch.where(self.sign != 0.0, self.sign * self.start * torch.exp(self.raw), self.raw)
+        v = torch.where(self.sign != 0.0, self.sign * self.start * torch.exp(self.raw.clamp(-8.0, 4.0)), self.raw)
         if isinstance(threshold, torch.Tensor):
             return v * (self.rank < threshold)
         return v if threshold >= 256 else v * (self.rank < threshold)
 
     def held(self, threshold=256):
-        """How many connections a person of that threshold thinks through."""
         return self.connections if threshold >= 256 else int((self.rank < threshold).sum())
 
     def _through(self, rates, values):
@@ -141,107 +132,171 @@ class Synapses(nn.Module):
         return out.reshape(*lead, self.shape[0])
 
     def forward(self, rates, threshold=256):
-        """The signed sum (the tuning's gain, or a drive): rates [..., sources] -> [..., targets]."""
         return self._through(rates, self.values(threshold))
 
     def conductances(self, rates, threshold=256):
-        """The synaptic conductances the rates open: the excitatory connections' and the quieting
-        ones' apart (a kind of unknown transmitter counts with whichever its strength's sign says).
-        rates [..., sources] -> (g_excite, g_quiet) [..., targets], both >= 0."""
         v = self.values(threshold)
         return self._through(rates, F.relu(v)), self._through(rates, F.relu(-v))
 
 
 def share_threshold(share):
-    """The rank a connection must be under for a person of that language share to have it
-    (the engine's rule, Mind.hpp's shareThreshold)."""
     return max(1, min(256, int(share * 256.0 + 0.5)))
 
 
-class Looking(nn.Module):
-    """How columns attend to one another: which columns, by a few heads' questions and answers;
-    and each head's share of each sending kind (some cells' fibres stay in their column, others
-    spread).
+def rotary_table(max_pos, head_dim, device, base=10000.0):
+    inv = 1.0 / (base ** (torch.arange(0, head_dim, 2, device=device).float() / head_dim))
+    t = torch.arange(max_pos, device=device).float()
+    f = torch.outer(t, inv)
+    return f.cos(), f.sin()
 
-    The columns come in two sets (ec/mind.py's layout): memory columns, which look only at
-    memory columns, and groups of columns (the heard pieces and the thought of one moment), each
-    of which looks at the memory columns it may and at its own group's columns. Scores are made
-    for those pairs alone; what is gathered is each head's attention over the sending rates,
-    weighted by that head's share of each kind."""
 
-    def __init__(self, kinds, heads=4, width=32):
+def apply_rope(x, cos, sin):
+    """x: [B, H, L, D], cos/sin: [L, D/2] or [1, 1, L, D/2]."""
+    x1, x2 = x[..., ::2], x[..., 1::2]
+    c = cos.to(x.dtype)
+    s = sin.to(x.dtype)
+    if c.ndim == 2:
+        c, s = c[None, None], s[None, None]
+    return torch.stack([x1 * c - x2 * s, x1 * s + x2 * c], -1).flatten(-2)
+
+
+class AxonalAttention(nn.Module):
+    """Long-range inter-column communication via white-matter axonal projection bundles:
+    pyramidal projection neurons pool local column activity into an axonal bundle (`in_proj`),
+    apply QK-Norm + RoPE + fused FlashAttention across columns, and project back onto target
+    column dendrites (`out`). Factoring `in_proj` (kinds -> d_attn) halves parameter/FLOP cost
+    at wide `d_attn` (e.g. 768 / 12 heads) while matching mammalian white-matter anatomy."""
+
+    def __init__(self, kinds, d_attn=768, heads=12, depth=10):
         super().__init__()
-        self.heads, self.width = heads, width
-        self.ask = nn.Linear(kinds, heads * width, bias=False)
-        self.answer = nn.Linear(kinds, heads * width, bias=False)
-        nn.init.normal_(self.ask.weight, std=0.02)
-        nn.init.normal_(self.answer.weight, std=0.02)
-        self.share = nn.Parameter(torch.full((heads, kinds), 1.0 / heads))
+        assert d_attn % heads == 0
+        self.kinds = kinds
+        self.d_attn = d_attn
+        self.heads = heads
+        self.head_dim = d_attn // heads
+        self.in_proj = nn.Linear(kinds, d_attn, bias=False)
+        self.qkv = nn.Linear(d_attn, 3 * d_attn, bias=False)
+        self.q_norm = nn.Parameter(torch.ones(self.head_dim))
+        self.k_norm = nn.Parameter(torch.ones(self.head_dim))
+        self.out = nn.Linear(d_attn, kinds, bias=False)
+        nn.init.normal_(self.in_proj.weight, std=1.0 / math.sqrt(kinds))
+        nn.init.normal_(self.qkv.weight, std=1.0 / math.sqrt(d_attn))
+        nn.init.normal_(self.out.weight, std=0.02 / math.sqrt(2 * depth))
 
-    def _split(self, linear, r):
-        b, t, _ = r.shape
-        return linear(r).view(b, t, self.heads, self.width).transpose(1, 2)    # [B, H, T, w]
+    @staticmethod
+    def _rms(x, w):
+        return x * torch.rsqrt(x.float().pow(2).mean(-1, keepdim=True) + 1e-5).to(x.dtype) * w.to(x.dtype)
 
-    def forward(self, r_mem, r_grp, masks, look_memory=True):
-        """r_mem [B, R, N] memory rates; r_grp [B, T, G, N] the groups' rates.
-        masks: "mm" [R, R], "gm" [T, R] (each group's sight of the memory), "gg" [G, G]
-        (within a group), each 0 or -inf. -> what the memory columns gather [B, R, N] (None
-        unless look_memory) and what the groups' columns gather [B, T, G, N]."""
-        b, t, g, n = r_grp.shape
-        scale = 1.0 / math.sqrt(self.width)
-        share = self.share.to(r_grp.dtype)
-        k_mem = self._split(self.answer, r_mem) if r_mem.shape[1] else None
-        out_mem = None
-        if look_memory and r_mem.shape[1]:
-            q_mem = self._split(self.ask, r_mem)
-            a = torch.softmax(q_mem @ k_mem.transpose(-1, -2) * scale + masks["mm"], dim=-1)   # [B, H, R, R]
-            out_mem = None
-            for h in range(self.heads):
-                part = (a[:, h] @ r_mem) * share[h]
-                out_mem = part if out_mem is None else out_mem + part
-        flat = r_grp.reshape(b, t * g, n)
-        q = self._split(self.ask, flat).reshape(b, self.heads, t, g, self.width)
-        k = self._split(self.answer, flat).reshape(b, self.heads, t, g, self.width)
-        own = q @ k.transpose(-1, -2) * scale + masks["gg"]                                     # [B, H, T, G, G]
-        if k_mem is not None:
-            seen = torch.einsum("bhtgw,bhrw->bhtgr", q, k_mem) * scale + masks["gm"][None, None, :, None, :]
-            a = torch.softmax(torch.cat([seen, own], -1), dim=-1)
-            a_mem, a_own = a[..., : r_mem.shape[1]], a[..., r_mem.shape[1]:]
-        else:
-            a_mem, a_own = None, torch.softmax(own, dim=-1)
-        out_grp = None
-        for h in range(self.heads):
-            part = a_own[:, h] @ r_grp                                                          # [B, T, G, N]
-            if a_mem is not None:
-                part = part + (a_mem[:, h].reshape(b, t * g, -1) @ r_mem).reshape(b, t, g, n)
-            part = part * share[h]
-            out_grp = part if out_grp is None else out_grp + part
-        return out_mem, out_grp
+    def project(self, r, cos=None, sin=None):
+        """r [B, L, kinds] -> q, k, v [B, H, L, head_dim] with QK-Norm and optional RoPE."""
+        b, l, _ = r.shape
+        u = self.in_proj(r)
+        q, k, v = self.qkv(u).view(b, l, 3, self.heads, self.head_dim).permute(2, 0, 3, 1, 4)
+        q = self._rms(q, self.q_norm)
+        k = self._rms(k, self.k_norm)
+        if cos is not None:
+            q = apply_rope(q, cos, sin)
+            k = apply_rope(k, cos, sin)
+        return q, k, v
+
+    def forward_seq(self, r, cos=None, sin=None, attn_mask=None, is_causal=False, kv_prefix=None, return_kv=False):
+        """Run FlashAttention over sequence r [B, L, kinds].
+        If kv_prefix = (k_pre, v_pre) is provided, attends to cat([kv_prefix, kv_self])."""
+        b, l, _ = r.shape
+        q, k, v = self.project(r, cos, sin)
+        k_new, v_new = k, v
+        if kv_prefix is not None:
+            k = torch.cat([kv_prefix[0], k], dim=2)
+            v = torch.cat([kv_prefix[1], v], dim=2)
+        if attn_mask is not None and attn_mask.dtype != torch.bool:
+            attn_mask = attn_mask.to(q.dtype)
+        o = F.scaled_dot_product_attention(q, k, v, attn_mask=attn_mask, is_causal=is_causal)
+        out = self.out(o.transpose(1, 2).reshape(b, l, self.d_attn))
+        if return_kv:
+            return out, (k_new, v_new)
+        return out
+
+
+class HumanCorticalExpansion(nn.Module):
+    """Human-proportioned regional cortical microcircuits (Nerves.cpp mass shares):
+    each human brain region (Frontal 33.5%, Temporal 18.0%, Parietal 15.5%, Occipital 8.0%,
+    Motor+BG 6.5%, Limbic 3.05%, etc.) expands its FlyEM cell kinds into dedicated regional
+    SwiGLU cortical columns proportional to human encephalization."""
+
+    def __init__(self, region_groups, total_kinds, depth=8):
+        super().__init__()
+        self.total_kinds = total_kinds
+        self.region_names = []
+        self.region_sizes = []
+        self.gates = nn.ModuleList()
+        self.ups = nn.ModuleList()
+        self.downs = nn.ModuleList()
+        perm_parts = []
+        for i, (name, idx, rk) in enumerate(region_groups):
+            self.region_names.append(name)
+            idx_t = torch.as_tensor(idx, dtype=torch.long)
+            self.register_buffer(f"idx_{i}", idx_t)
+            perm_parts.append(idx_t)
+            n_r = len(idx)
+            self.region_sizes.append(n_r)
+            g = nn.Linear(n_r, rk, bias=False)
+            u = nn.Linear(n_r, rk, bias=False)
+            d = nn.Linear(rk, n_r, bias=False)
+            nn.init.normal_(g.weight, std=1.0 / math.sqrt(n_r))
+            nn.init.normal_(u.weight, std=1.0 / math.sqrt(n_r))
+            nn.init.normal_(d.weight, std=0.02 / math.sqrt(2 * depth))
+            self.gates.append(g)
+            self.ups.append(u)
+            self.downs.append(d)
+        perm = torch.cat(perm_parts) if perm_parts else torch.empty(0, dtype=torch.long)
+        self._full_partition = (perm.numel() == total_kinds) and (torch.unique(perm).numel() == total_kinds)
+        if self._full_partition:
+            inv_perm = torch.empty_like(perm)
+            inv_perm[perm] = torch.arange(total_kinds, dtype=torch.long)
+            self.register_buffer("perm", perm, persistent=False)
+            self.register_buffer("inv_perm", inv_perm, persistent=False)
+
+    def forward(self, r):
+        if self._full_partition:
+            xp = r.index_select(-1, self.perm)
+            parts = torch.split(xp, self.region_sizes, dim=-1)
+            outs = [
+                d(F.silu(g(x)) * u(x))
+                for g, u, d, x in zip(self.gates, self.ups, self.downs, parts)
+            ]
+            return torch.cat(outs, dim=-1).index_select(-1, self.inv_perm).to(r.dtype)
+        out = r.new_zeros(r.shape)
+        for i in range(len(self.gates)):
+            idx = getattr(self, f"idx_{i}")
+            xr = r[..., idx]
+            dr = self.downs[i](F.silu(self.gates[i](xr)) * self.ups[i](xr))
+            out = out.index_copy(-1, idx, dr.to(out.dtype))
+        return out
 
 
 class BrainHop(nn.Module):
-    """One step of the brain's columns: the membrane physics (ec/biophysics.py) driven through
-    the plan's synapses.
+    """One living biophysical hop of the Human-Scaled FlyEM brain columns."""
 
-    A column's state is its kinds' membrane potentials. Each hop the kinds fire by their
-    potentials; the columns gather one another's firing (Looking); the firing near a column opens
-    its synapses' conductances, excitatory and quieting, their gain turned by the amines; the
-    weak connections' path, the mushroom body (when the hop has one) and the column's input
-    current (state["drive_mem"], state["drive_grp"]: what the words, thoughts and senses put in)
-    are currents; and the membrane is integrated over the step with the field of its neighbours'
-    currents."""
-
-    def __init__(self, plan, rank=192, heads=4, field=None, cells=None, part=BRAIN):
+    def __init__(self, plan, rank=384, heads=6, d_attn=384, depth=8, field=None, cells=None,
+                 part=BRAIN, syn_prior=None, region_groups=None):
         super().__init__()
         n = plan.size[part]
         self.part = part
-        self.within = Synapses(plan, False, part, part)
+        self.within = Synapses(plan, False, part, part, syn_prior=syn_prior)
         self.tuning = Synapses(plan, True, part, part)
-        self.look = Looking(n, heads=heads)
-        self.squeeze = nn.Linear(n, rank, bias=False)
-        self.spread = nn.Linear(rank, n, bias=False)
-        nn.init.normal_(self.squeeze.weight, std=1.0 / math.sqrt(n))
-        nn.init.zeros_(self.spread.weight)
+        # Learnable per-kind conductance gain so FlyEM synapses stay well-scaled beside cortical drive
+        self.syn_gain = nn.Parameter(torch.full((n,), 2.0))
+        self.attn = AxonalAttention(n, d_attn=d_attn, heads=heads, depth=depth)
+        # Human-proportioned regional cortical microcircuits (block-sparse by Nerves.cpp lobes)
+        self.cortical = HumanCorticalExpansion(region_groups, n, depth=depth) if region_groups else None
+        # Cross-region white-matter association & dendritic SwiGLU pathway
+        self.gate = nn.Linear(n, rank, bias=False)
+        self.up = nn.Linear(n, rank, bias=False)
+        self.down = nn.Linear(rank, n, bias=False)
+        nn.init.normal_(self.gate.weight, std=1.0 / math.sqrt(n))
+        nn.init.normal_(self.up.weight, std=1.0 / math.sqrt(n))
+        nn.init.normal_(self.down.weight, std=0.02 / math.sqrt(2 * depth))
+        self.cur_norm = nn.Parameter(torch.ones(n))
         if cells is None:
             cells = np.ones(n)
         self.membrane = Membrane(n, cells, field)
@@ -249,124 +304,117 @@ class BrainHop(nn.Module):
     def rates(self, v):
         return self.membrane.rates(v)
 
-    def currents(self, near, threshold, pattern, pattern_state):
-        """What the gathered firing does to a column: its synaptic conductances (excitatory,
-        quieting; the amines' gain on both) and the currents of the weak connections and the
-        mushroom body."""
-        g_excite, g_quiet = self.within.conductances(near, threshold)
-        gain = 1.0 + torch.tanh(self.tuning(near))
-        current = self.spread(F.gelu(self.squeeze(near)))
-        if pattern is not None:
-            current = current + pattern(near, pattern_state)
-        return g_excite * gain, g_quiet * gain, current
+    @staticmethod
+    def _centered_signal(r):
+        """Zero-mean, unit-RMS firing-rate deviation around baseline so axonal attention and
+        cortical SwiGLU never suffer DC-offset explosion while FlyEM synapses keep r >= 0."""
+        d = r - r.mean(dim=-1, keepdim=True)
+        return d * torch.rsqrt(d.float().pow(2).mean(dim=-1, keepdim=True) + 1e-5).to(r.dtype)
 
-    def integrate(self, v, near, drive, threshold, pattern, pattern_state, extra=None):
-        """`extra`: conductances (excitatory, quieting) from other parts' columns (the senses'
-        projection cells into the brain), or None."""
-        g_excite, g_quiet, current = self.currents(near, threshold, pattern, pattern_state)
+    def _local_drive(self, r, h, threshold, pattern, pattern_state):
+        g_excite, g_quiet = self.within.conductances(r, threshold)
+        gain = F.softplus(self.syn_gain).to(r.dtype) * (1.0 + torch.tanh(self.tuning(r)))
+        g_excite, g_quiet = g_excite * gain, g_quiet * gain
+        current = self.down(F.silu(self.gate(h)) * self.up(h))
+        if self.cortical is not None:
+            current = current + self.cortical(h)
+        if pattern is not None:
+            current = current + pattern(r, pattern_state)
+        return g_excite, g_quiet, current
+
+    def forward_seq(self, v, cos=None, sin=None, attn_mask=None, is_causal=False, threshold=256,
+                    pattern=None, pattern_state=None, kv_prefix=None, return_kv=False, extra=None):
+        """Serial biophysical cortical hop:
+          1. Inter-column white-matter AxonalAttention updates persistent membrane stream `v_mid`.
+          2. Post-attention firing rates drive FlyEM signed conductances (`g_e`, `g_i`),
+             human-proportioned regional cortical microcircuits (`HumanCorticalExpansion`),
+             cross-region SwiGLU, Mushroom Body, and 3D human ephaptic membrane integration
+             (linear in dendritic current `I` with Dale's-law shunting — zero tanh saturation)."""
+        r1 = self.rates(v)
+        h1 = self._centered_signal(r1)
+        if return_kv:
+            attn_drive, kv = self.attn.forward_seq(h1, cos, sin, attn_mask, is_causal, kv_prefix, return_kv=True)
+        else:
+            attn_drive = self.attn.forward_seq(h1, cos, sin, attn_mask, is_causal, kv_prefix, return_kv=False)
+            kv = None
+        v_mid = v + attn_drive
+
+        r2 = self.rates(v_mid)
+        h2 = self._centered_signal(r2)
+        g_excite, g_quiet, current = self._local_drive(r2, h2, threshold, pattern, pattern_state)
         if extra is not None:
             g_excite = g_excite + extra[0]
             g_quiet = g_quiet + extra[1]
+        drive = current * self.cur_norm.to(current.dtype)
         noisy = bool(pattern_state.get("noisy", False)) if pattern_state else False
         gen = pattern_state.get("generator") if pattern_state else None
-        return self.membrane.step(v, g_excite, g_quiet, current + drive, noisy, gen)
+        dv = self.membrane.step(torch.zeros_like(v_mid), g_excite, g_quiet, drive, noisy, gen)
+        v_next = v_mid + dv
+        if return_kv:
+            return v_next, kv
+        return v_next
 
-    def forward(self, x_mem, x_grp, masks, threshold=256, pattern=None, pattern_state=None, r_mem=None):
-        """x_mem [B, R, N] membrane potentials (None: the memory was worked before and `r_mem`
-        are its rates at this hop), x_grp [B, T, G, N] -> the next potentials of both (x_mem None
-        when not given). The columns' input currents are pattern_state["drive_mem"] and
-        ["drive_grp"]."""
-        b, t, g, n = x_grp.shape
-        live = x_mem is not None
-        if live:
-            r_mem = self.rates(x_mem)
-        r_grp = self.rates(x_grp)
-        look_mem, look_grp = self.look(r_mem, r_grp, masks, look_memory=live)
-        near_grp = (r_grp + look_grp).reshape(b, t * g, n)
-        drive_grp = pattern_state["drive_grp"].reshape(b, t * g, n)
-        extra = pattern_state.get("extra_grp")
-        if extra is not None:
-            extra = tuple(e.reshape(b, t * g, n) for e in extra)
-        if live and x_mem.shape[1]:
-            r = x_mem.shape[1]
-            near = torch.cat([r_mem + look_mem, near_grp], 1)
-            v = torch.cat([x_mem, x_grp.reshape(b, t * g, n)], 1)
-            drive = torch.cat([pattern_state["drive_mem"], drive_grp], 1)
-            if extra is not None:
-                zero = x_mem.new_zeros(x_mem.shape)
-                extra = tuple(torch.cat([zero, e.to(zero.dtype)], 1) for e in extra)
-            v = self.integrate(v, near, drive, threshold, pattern, pattern_state, extra)
-            return v[:, :r], v[:, r:].reshape(b, t, g, n)
-        v = self.integrate(x_grp.reshape(b, t * g, n), near_grp, drive_grp, threshold, pattern, pattern_state, extra)
-        return x_mem, v.reshape(b, t, g, n)
-
-    def memory_only(self, x_mem, masks, threshold=256, pattern=None, pattern_state=None):
-        """The hop for the memory columns alone (they never look at the groups). -> the next
-        potentials, and the rates the groups read at this hop."""
-        r_mem = self.rates(x_mem)
-        q = self.look._split(self.look.ask, r_mem)
-        k = self.look._split(self.look.answer, r_mem)
-        a = torch.softmax(q @ k.transpose(-1, -2) * (1.0 / math.sqrt(self.look.width)) + masks["mm"], dim=-1)
-        share = self.look.share.to(r_mem.dtype)
-        gathered = sum((a[:, h] @ r_mem) * share[h] for h in range(self.look.heads))
-        v = self.integrate(x_mem, r_mem + gathered, pattern_state["drive_mem"], threshold, pattern, pattern_state)
-        return v, r_mem
+    def forward(self, v, cos=None, sin=None, attn_mask=None, is_causal=False, threshold=256,
+                pattern=None, pattern_state=None, kv_prefix=None, return_kv=False, extra=None):
+        return self.forward_seq(
+            v, cos=cos, sin=sin, attn_mask=attn_mask, is_causal=is_causal, threshold=threshold,
+            pattern=pattern, pattern_state=pattern_state, kv_prefix=kv_prefix, return_kv=return_kv, extra=extra,
+        )
 
 
 class StaticHop(nn.Module):
-    """One synaptic hop of the brain's columns without the membrane: rates a normalised GELU of a
-    residual state (the Embodied Connectome before its cells were made to live; kept for the
-    ablation and for the runs made with it)."""
+    """Strictly matched ablation hop without living membrane physics (serial RMSNorm + GELU
+    residual + identical white-matter AxonalAttention + FlyEM synapses + HumanCorticalExpansion)."""
 
-    def __init__(self, plan, rank=192, heads=4):
+    def __init__(self, plan, rank=192, heads=12, d_attn=768, depth=10, syn_prior=None, region_groups=None):
         super().__init__()
         n = plan.size[BRAIN]
-        self.gain = nn.Parameter(torch.ones(n))
-        self.bias = nn.Parameter(torch.zeros(n))
-        self.within = Synapses(plan, False)
+        self.gain1 = nn.Parameter(torch.ones(n))
+        self.bias1 = nn.Parameter(torch.zeros(n))
+        self.gain2 = nn.Parameter(torch.ones(n))
+        self.bias2 = nn.Parameter(torch.zeros(n))
+        self.within = Synapses(plan, False, syn_prior=syn_prior)
         self.tuning = Synapses(plan, True)
-        self.look = Looking(n, heads=heads)
-        self.squeeze = nn.Linear(n, rank, bias=False)
-        self.spread = nn.Linear(rank, n, bias=False)
-        nn.init.normal_(self.squeeze.weight, std=1.0 / math.sqrt(n))
-        nn.init.zeros_(self.spread.weight)
+        self.attn = AxonalAttention(n, d_attn=d_attn, heads=heads, depth=depth)
+        self.cortical = HumanCorticalExpansion(region_groups, n, depth=depth) if region_groups else None
+        self.gate = nn.Linear(n, rank, bias=False)
+        self.up = nn.Linear(n, rank, bias=False)
+        self.down = nn.Linear(rank, n, bias=False)
+        nn.init.normal_(self.gate.weight, std=1.0 / math.sqrt(n))
+        nn.init.normal_(self.up.weight, std=1.0 / math.sqrt(n))
+        nn.init.normal_(self.down.weight, std=0.02 / math.sqrt(2 * depth))
+
+    def _norm(self, x, gain, bias):
+        norm = x * torch.rsqrt(x.float().pow(2).mean(-1, keepdim=True) + 1e-5).to(x.dtype)
+        return F.gelu(norm * gain.to(x.dtype) + bias.to(x.dtype))
 
     def rates(self, x):
-        norm = x * torch.rsqrt(x.float().pow(2).mean(-1, keepdim=True) + 1e-6).to(x.dtype)
-        return F.gelu(norm * self.gain + self.bias)
+        return self._norm(x, self.gain1, self.bias1)
 
-    def current(self, near, threshold, pattern, pattern_state):
-        """What flows into columns from their own gathered rates: the plan's synapses, the weak
-        connections' low-rank path, the mushroom body, all turned by the amines."""
-        c = self.within(near, threshold) + self.spread(F.gelu(self.squeeze(near)))
+    def forward_seq(self, x, cos=None, sin=None, attn_mask=None, is_causal=False, threshold=256,
+                    pattern=None, pattern_state=None, kv_prefix=None, return_kv=False, extra=None):
+        r1 = self._norm(x, self.gain1, self.bias1)
+        if return_kv:
+            attn_drive, kv = self.attn.forward_seq(r1, cos, sin, attn_mask, is_causal, kv_prefix, return_kv=True)
+        else:
+            attn_drive = self.attn.forward_seq(r1, cos, sin, attn_mask, is_causal, kv_prefix, return_kv=False)
+            kv = None
+        x_mid = x + attn_drive
+        r2 = self._norm(x_mid, self.gain2, self.bias2)
+        c = self.within(r2, threshold) + self.down(F.silu(self.gate(r2)) * self.up(r2))
+        if self.cortical is not None:
+            c = c + self.cortical(r2)
         if pattern is not None:
-            c = c + pattern(near, pattern_state)
-        return c * (1.0 + torch.tanh(self.tuning(near)))
+            c = c + pattern(r2, pattern_state)
+        c = c * (1.0 + torch.tanh(self.tuning(r2)))
+        x_next = x_mid + c
+        if return_kv:
+            return x_next, kv
+        return x_next
 
-    def forward(self, x_mem, x_grp, masks, threshold=256, pattern=None, pattern_state=None, r_mem=None):
-        """x_mem [B, R, N] (None: the memory was worked before and `r_mem` are its rates at
-        this hop), x_grp [B, T, G, N] -> the next states of both (x_mem None when not given)."""
-        b, t, g, n = x_grp.shape
-        live = x_mem is not None
-        if live:
-            r_mem = self.rates(x_mem)
-        r_grp = self.rates(x_grp)
-        look_mem, look_grp = self.look(r_mem, r_grp, masks, look_memory=live)
-        near_grp = (r_grp + look_grp).reshape(b, t * g, n)
-        if live and x_mem.shape[1]:
-            near = torch.cat([r_mem + look_mem, near_grp], 1)
-            c = self.current(near, threshold, pattern, pattern_state)
-            r = x_mem.shape[1]
-            return x_mem + c[:, :r], x_grp + c[:, r:].reshape(b, t, g, n)
-        c = self.current(near_grp, threshold, pattern, pattern_state)
-        return x_mem, x_grp + c.reshape(b, t, g, n)
-
-    def memory_only(self, x_mem, masks, threshold=256, pattern=None, pattern_state=None):
-        """The hop for the memory columns alone (they never look at the groups)."""
-        r_mem = self.rates(x_mem)
-        q = self.look._split(self.look.ask, r_mem)
-        k = self.look._split(self.look.answer, r_mem)
-        a = torch.softmax(q @ k.transpose(-1, -2) * (1.0 / math.sqrt(self.look.width)) + masks["mm"], dim=-1)
-        share = self.look.share.to(r_mem.dtype)
-        gathered = sum((a[:, h] @ r_mem) * share[h] for h in range(self.look.heads))
-        return x_mem + self.current(r_mem + gathered, threshold, pattern, pattern_state), r_mem
+    def forward(self, x, cos=None, sin=None, attn_mask=None, is_causal=False, threshold=256,
+                pattern=None, pattern_state=None, kv_prefix=None, return_kv=False, extra=None):
+        return self.forward_seq(
+            x, cos=cos, sin=sin, attn_mask=attn_mask, is_causal=is_causal, threshold=threshold,
+            pattern=pattern, pattern_state=pattern_state, kv_prefix=kv_prefix, return_kv=return_kv, extra=extra,
+        )

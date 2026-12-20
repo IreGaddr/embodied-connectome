@@ -1,0 +1,273 @@
+{
+ "model": "ec_human_v3",
+ "kind": "embodied_connectome",
+ "parameters": {
+  "total": 307953618,
+  "plan_synapses": 5106090,
+  "pattern": 2533760,
+  "body": 78460482,
+  "outside_pattern": 305419858
+ },
+ "training": {
+  "gpu_hours": 19.53489239619838,
+  "energy_kwh": 2.729708707985629,
+  "pflops": 383.6590092167653,
+  "tokens": 114129312,
+  "settings": {
+   "name": "ec_human_v3",
+   "codec": "codec",
+   "density": 2.0,
+   "compartments": 128,
+   "network": "connectome",
+   "width": 1024,
+   "hops": 10,
+   "rank": 192,
+   "d_attn": 768,
+   "heads": 12,
+   "entry": 768,
+   "pattern_hops": "3,7",
+   "winners": 0.05,
+   "claws": 6,
+   "tokens": 0,
+   "hours": 0,
+   "target_nats": 3.6,
+   "patience": 8,
+   "min_delta": 0.005,
+   "cooldown_frac": 0.12,
+   "min_cooldown": 100,
+   "cooldown_steps": 0,
+   "warmup": 200,
+   "max_tokens": 0,
+   "max_hours": 0,
+   "from_stable": "",
+   "snapshots": "",
+   "branch_from": "",
+   "branch_step": 0,
+   "stop_after": 0,
+   "micro": 4,
+   "accumulate": 8,
+   "ncm_thoughts": 2,
+   "negatives": 2,
+   "ncm_weight": 0.35,
+   "rationale_weight": 0.25,
+   "full": 0.92,
+   "rate": 0.0006,
+   "weight_decay": 0.1,
+   "checkpoint": true,
+   "compile": true,
+   "val_every": 250,
+   "lessons": "data/lessons/life_0.rvml,data/lessons/life_10.rvml,data/lessons/life_11.rvml,data/lessons/life_12.rvml,data/lessons/life_13.rvml,data/lessons/life_14.rvml,data/lessons/life_15.rvml,data/lessons/life_16.rvml,data/lessons/life_17.rvml,data/lessons/life_18.rvml,data/lessons/life_19.rvml,data/lessons/life_1.rvml,data/lessons/life_2.rvml,data/lessons/life_3.rvml,data/lessons/life_4.rvml,data/lessons/life_5.rvml,data/lessons/life_6.rvml,data/lessons/life_7.rvml,data/lessons/life_8.rvml,data/lessons/life_9.rvml,/home/ire/code/games/lostvale/external/mind-work/lessons_0.rvml,/home/ire/code/games/lostvale/external/mind-work/lessons_1.rvml,/home/ire/code/games/lostvale/external/mind-work/lessons_2.rvml,/home/ire/code/games/lostvale/external/mind-work/lessons_3.rvml,/home/ire/code/games/lostvale/external/mind-work/lessons_4.rvml",
+   "lesson_test": "data/lessons/life_test.rvml",
+   "lesson_share": 0.125,
+   "lesson_batch": 4,
+   "static": false,
+   "no_body": false,
+   "no_field": false,
+   "fly_geometry": false,
+   "cortical_rank": 640
+  }
+ },
+ "pattern": {
+  "density": 2.0,
+  "claws": 6,
+  "winners": 0.05,
+  "cells": 1.0,
+  "creativity": 0.5,
+  "rationale": 5,
+  "compartments": 128,
+  "pattern_hops": [
+   3,
+   7
+  ]
+ },
+ "bits_per_byte": 1.2910082604911481,
+ "bits_seconds": 29.4139723777771,
+ "tasks": {
+  "pattern_letters": {
+   "items": 188,
+   "accuracy": 0.4574468085106383,
+   "accuracy_raw": 0.4574468085106383,
+   "accuracy_norm": 0.4574468085106383,
+   "rationale_weight": 1.0,
+   "accuracy_with_rationale": 0.4308510638297872,
+   "accuracy_rationale_only": 0.2553191489361702
+  },
+  "pattern_numbers": {
+   "items": 188,
+   "accuracy": 0.40425531914893614,
+   "accuracy_raw": 0.40425531914893614,
+   "accuracy_norm": 0.425531914893617,
+   "rationale_weight": 10.0,
+   "accuracy_with_rationale": 0.2553191489361702,
+   "accuracy_rationale_only": 0.22340425531914893
+  },
+  "pattern_motifs": {
+   "items": 188,
+   "accuracy": 0.8563829787234043,
+   "accuracy_raw": 0.8563829787234043,
+   "accuracy_norm": 0.8457446808510638,
+   "rationale_weight": 0.3,
+   "accuracy_with_rationale": 0.8563829787234043,
+   "accuracy_rationale_only": 0.2925531914893617
+  },
+  "pattern_induction": {
+   "items": 188,
+   "accuracy": 0.9308510638297872,
+   "accuracy_raw": 0.9308510638297872,
+   "accuracy_norm": 0.9095744680851063,
+   "rationale_weight": 0.3,
+   "accuracy_with_rationale": 0.9308510638297872,
+   "accuracy_rationale_only": 0.23404255319148937
+  },
+  "pattern_analogy": {
+   "items": 188,
+   "accuracy": 0.2712765957446808,
+   "accuracy_raw": 0.2712765957446808,
+   "accuracy_norm": 0.40425531914893614,
+   "rationale_weight": 0.0,
+   "accuracy_with_rationale": 0.2712765957446808,
+   "accuracy_rationale_only": 0.2127659574468085
+  },
+  "blimp": {
+   "items": 50250,
+   "accuracy": 0.683681592039801,
+   "accuracy_raw": 0.683681592039801,
+   "accuracy_norm": 0.656955223880597,
+   "rationale_weight": 0.0,
+   "accuracy_with_rationale": 0.683681592039801,
+   "accuracy_rationale_only": 1.0
+  },
+  "corpus_near_miss": {
+   "items": 750,
+   "accuracy": 0.7626666666666667,
+   "accuracy_raw": 0.7626666666666667,
+   "accuracy_norm": 0.8213333333333334,
+   "rationale_weight": 0.0,
+   "accuracy_with_rationale": 0.7626666666666667,
+   "accuracy_rationale_only": 0.216
+  },
+  "arc_easy": {
+   "items": 1782,
+   "accuracy": 0.3378226711560045,
+   "accuracy_raw": 0.35129068462401797,
+   "accuracy_norm": 0.3378226711560045,
+   "rationale_weight": 0.03,
+   "accuracy_with_rationale": 0.3333333333333333,
+   "accuracy_rationale_only": 0.26374859708193044
+  },
+  "arc_challenge": {
+   "items": 879,
+   "accuracy": 0.20932878270762229,
+   "accuracy_raw": 0.15699658703071673,
+   "accuracy_norm": 0.20932878270762229,
+   "rationale_weight": 10.0,
+   "accuracy_with_rationale": 0.21729237770193402,
+   "accuracy_rationale_only": 0.21956769055745165
+  },
+  "piqa": {
+   "items": 1379,
+   "accuracy": 0.5482233502538071,
+   "accuracy_raw": 0.5496736765772299,
+   "accuracy_norm": 0.5482233502538071,
+   "rationale_weight": 0.0,
+   "accuracy_with_rationale": 0.5482233502538071,
+   "accuracy_rationale_only": 0.48295866569978246
+  },
+  "hellaswag": {
+   "items": 7532,
+   "accuracy": 0.272437599575146,
+   "accuracy_raw": 0.2631439192777483,
+   "accuracy_norm": 0.272437599575146,
+   "rationale_weight": 0.0,
+   "accuracy_with_rationale": 0.272437599575146,
+   "accuracy_rationale_only": 0.24867233138608602
+  },
+  "winogrande": {
+   "items": 951,
+   "accuracy": 0.5205047318611987,
+   "accuracy_raw": 0.5205047318611987,
+   "accuracy_norm": 0.5205047318611987,
+   "rationale_weight": 0.3,
+   "accuracy_with_rationale": 0.5152471083070452,
+   "accuracy_rationale_only": 0.5215562565720294
+  },
+  "sciq": {
+   "items": 750,
+   "accuracy": 0.5026666666666667,
+   "accuracy_raw": 0.5026666666666667,
+   "accuracy_norm": 0.496,
+   "rationale_weight": 0.0,
+   "accuracy_with_rationale": 0.5026666666666667,
+   "accuracy_rationale_only": 0.23066666666666666
+  },
+  "openbookqa": {
+   "items": 375,
+   "accuracy": 0.22666666666666666,
+   "accuracy_raw": 0.152,
+   "accuracy_norm": 0.22666666666666666,
+   "rationale_weight": 0.1,
+   "accuracy_with_rationale": 0.21866666666666668,
+   "accuracy_rationale_only": 0.19466666666666665
+  }
+ },
+ "tasks_seconds": 3521.5698063373566,
+ "lambada_nats_per_word": 6.970239921914449,
+ "creativity_breaches": {
+  "plain": 0.0,
+  "creative": 0.6308333333333334,
+  "very_creative": 0.845
+ },
+ "creativity_seconds": 3081.175081014633,
+ "people": [
+  {
+   "iq": 70,
+   "language": 0.4,
+   "held": 0.13,
+   "bits_per_byte": 1.281200754386763,
+   "pattern_accuracy": 0.568
+  },
+  {
+   "iq": 85,
+   "language": 0.51,
+   "held": 0.29000000000000004,
+   "bits_per_byte": 1.2809886691620074,
+   "pattern_accuracy": 0.5648
+  },
+  {
+   "iq": 100,
+   "language": 0.62,
+   "held": 0.45,
+   "bits_per_byte": 1.2808644119474282,
+   "pattern_accuracy": 0.5656000000000001
+  },
+  {
+   "iq": 115,
+   "language": 0.73,
+   "held": 0.61,
+   "bits_per_byte": 1.2807846212419214,
+   "pattern_accuracy": 0.568
+  },
+  {
+   "iq": 130,
+   "language": 0.84,
+   "held": 0.77,
+   "bits_per_byte": 1.2807317255303636,
+   "pattern_accuracy": 0.568
+  },
+  {
+   "iq": 145,
+   "language": 0.95,
+   "held": 0.9299999999999999,
+   "bits_per_byte": 1.2806881819472027,
+   "pattern_accuracy": 0.5664
+  },
+  {
+   "iq": "whole set",
+   "language": 1.0,
+   "held": 1.0,
+   "bits_per_byte": 1.2806978371313271,
+   "pattern_accuracy": 0.5688000000000001
+  }
+ ],
+ "bench_seconds": 7405.1547248363495
+}

@@ -47,8 +47,23 @@ def split(items):
 
 
 def score_items(scorer, items):
-    pairs = [tuple(c) for it in items for c in it["candidates"]]
-    return scorer.candidates(pairs)
+    """Score items task-by-task so per-task Mushroom Body valence thresholds work cleanly."""
+    out = [None] * sum(len(it["candidates"]) for it in items)
+    by_task = {}
+    at = 0
+    for it in items:
+        k = len(it["candidates"])
+        by_task.setdefault(it["task"], []).append((at, it["candidates"]))
+        at += k
+    for task, entries in by_task.items():
+        pairs = [tuple(c) for _, cands in entries for c in cands]
+        scored = scorer.candidates(pairs)
+        pos = 0
+        for start, cands in entries:
+            n = len(cands)
+            out[start:start + n] = scored[pos:pos + n]
+            pos += n
+    return out
 
 
 def task_results(items, scored, rationale=False):
@@ -108,19 +123,23 @@ def load_mind(name):
     from ..plan import Plan
     from ..teach import Teacher, load_codec
     from ..train_mind import CONNECTOME, PLAN
-    codec = load_codec(RUNS / "codec" / "codec.pt")
     s = torch.load(RUNS / name / "final.pt", weights_only=False, map_location="cpu")
+    codec_name = s.get("settings", {}).get("codec", "codec")
+    codec = load_codec(RUNS / codec_name / "codec.pt")
     config = MindConfig.from_dict(s["config"])
     config.checkpoint = False
-    mind = ConnectomeMind(Plan(PLAN, CONNECTOME), codec.vocab, codec.latent, codec.codes, config)
+    mind = ConnectomeMind(Plan(PLAN, CONNECTOME), codec.vocab, codec.latent, codec.codes, config, levels=codec.levels)
     mind.load_state_dict(s["model"])
     mind = mind.cuda().eval()
-    return mind, codec, Teacher(codec, config.thoughts, 0, corrupt=0.0), s
+    return mind, codec, Teacher(codec, config.thoughts, ncm_thoughts=0, negatives=0, corrupt=0.0), s
 
 
 def load_transformer(name):
     from ..transformer import Transformer, TransformerConfig
-    s = torch.load(RUNS / name / "final.pt", weights_only=False, map_location="cpu")
+    p = RUNS / name / "final.pt"
+    if not p.exists():
+        p = RUNS / name / "model.pt"
+    s = torch.load(p, weights_only=False, map_location="cpu")
     model = Transformer(TransformerConfig(**s["config"]))
     model.load_state_dict(s["model"])
     return model.cuda().eval(), s
@@ -234,8 +253,9 @@ def main():
         scorer = MindScorer(mind, teacher, ours)
     elif a.transformer:
         model, saved = load_transformer(a.transformer)
+        cfg_json = json.loads((RUNS / a.transformer / "config.json").read_text()) if (RUNS / a.transformer / "config.json").exists() else {}
         res["kind"] = "transformer"
-        res["parameters"] = saved["parameters"]
+        res["parameters"] = saved.get("parameters") or cfg_json.get("parameters", {"total": sum(p.numel() for p in model.parameters())})
         res["training"] = {"gpu_hours": saved["cost"]["seconds"] / 3600, "energy_kwh": saved["cost"]["joules"] / 3.6e6,
                            "pflops": saved["cost"]["flops"] / 1e15, "tokens": saved["cost"]["tokens"], "settings": saved["settings"]}
         scorer = TokenScorer(model, ours.encode, ours.end, ours.bytes_of, window=17 * LENGTH)
