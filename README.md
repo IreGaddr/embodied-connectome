@@ -16,7 +16,7 @@ discrimination, reasoning and creativity. Everything runs on a single laptop: an
 Laptop GPU with 12 GB and 32 GB of RAM, streaming its data, one heavy job at a time.
 
 The Embodied Connectome is also the mind of the people in the games LostVale and HVAC Empire,
-built on the Ragnavoxel engine.
+built on the [Ragnavoxel engine](#ragnavoxel).
 
 ## Results so far
 
@@ -57,6 +57,28 @@ python -m ec.report                    # results/report.md from results/ and the
 and `scripts/watchdog.py` stops a run whose loss diverges or that hangs. The embodied lessons
 (`data/lessons/*.rvml`) are recorded from the Ragnavoxel engine and are not included here.
 
+## Papers
+
+The [`docs/papers/`](docs/papers/) folder holds the technical white papers.
+[Paper 05, *Embodied Connectome*](docs/papers/05_embodied_connectome.md), covers this
+repository's architecture, the ablation study and the head-to-head results. Papers 01 to 04
+cover the Ragnavoxel systems the mind lives in: periodic-element matter and physically based
+rendering, chemically modelled hair, whole-body human physiology and soft tissue, and physical
+audio with the Vulkan 1.4 renderer.
+
+## Ragnavoxel
+
+The Embodied Connectome's body, senses and world come from
+**[Ragnavoxel](https://gaddrgames.com/ragnavoxel/)**, a modern C++20 game engine on Vulkan 1.4
+by Gaddr Games. It streams microvoxel worlds of continental scale (1.5 cm voxels out to the
+horizon) on an archetype ECS with AoSoA memory, GPU-driven rendering and Jolt physics, and it
+simulates people down to their tissue, physiology and nerves. The open-world game LostVale, a
+true-scale archipelago over a thousand kilometres across, runs on it today, and its people
+think with this connectome (`humanity/Connectome`, `humanity/Mind`). Its only fee is a flat
+1.987 % royalty on gross revenue, with no seats and no tiers.
+
+Get the engine and its docs at **[gaddrgames.com/ragnavoxel](https://gaddrgames.com/ragnavoxel/)**.
+
 ## What is where
 
 | Path | What it is |
@@ -74,6 +96,7 @@ and `scripts/watchdog.py` stops a run whose loss diverges or that hangs. The emb
 | `ec/report.py` | Builds the report from `results/` and the runs' logs |
 | `tests/` | What the mind must hold to (`pytest tests`) |
 | `data/plan/` | The wiring plan and connectome (CC BY 4.0, see its LICENSE.txt) |
+| `docs/papers/` | The technical white papers (paper 05 is this model) |
 
 ## The pattern synapse set
 
@@ -120,3 +143,8 @@ at HHMI's Janelia Research Campus and collaborators (S. Berg et al., "Sexual dim
 complete connectome of the Drosophila male central nervous system", bioRxiv 2025), used under
 CC BY 4.0; see [`data/plan/LICENSE.txt`](data/plan/LICENSE.txt) for what was changed. Text
 comes from FineWeb-Edu, streamed from Hugging Face.
+
+## License
+
+The code is licensed under the [Apache License 2.0](LICENSE). The connectome data in
+`data/plan/` keeps its own CC BY 4.0 licence.
