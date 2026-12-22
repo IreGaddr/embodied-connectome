@@ -1,0 +1,2115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Ragnavoxel · Over-The-Board GM Chess Studio</title>
+<style>
+  :root {
+    --bg-deep: #120e0b;
+    --bg-wood: #1c1510;
+    --panel: rgba(31, 24, 19, 0.92);
+    --panel-alt: rgba(42, 33, 26, 0.85);
+    --border: rgba(216, 185, 130, 0.22);
+    --border-strong: rgba(216, 185, 130, 0.45);
+    --gold: #dfc088;
+    --gold-dim: #a88d5c;
+    --ivory: #f2e8d5;
+    --muted: #a69784;
+    --sq-light: #dfcaa3;
+    --sq-dark: #8c6443;
+    --sq-last-l: #e2cb72;
+    --sq-last-d: #b5923d;
+    --accent-teal: #5ca4a9;
+    --accent-crimson: #c74b4b;
+    --accent-amber: #e29d47;
+    --accent-green: #69a66f;
+    --shadow-heavy: 0 22px 55px rgba(0, 0, 0, 0.65);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    background:
+      radial-gradient(ellipse at 50% 0%, rgba(214, 152, 74, 0.14), transparent 58%),
+      radial-gradient(ellipse at 18% 85%, rgba(92, 164, 169, 0.07), transparent 50%),
+      linear-gradient(160deg, #17120e 0%, #100c09 55%, #19130e 100%);
+    color: var(--ivory);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Header Bar */
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 22px;
+    border-bottom: 1px solid var(--border);
+    background: rgba(18, 14, 11, 0.88);
+    backdrop-filter: blur(8px);
+    gap: 14px;
+    flex-wrap: wrap;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .brand-crest {
+    width: 36px;
+    height: 36px;
+    border-radius: 9px;
+    background: linear-gradient(145deg, #3c2c1f, #1c140e);
+    border: 1px solid var(--border-strong);
+    display: grid;
+    place-items: center;
+    box-shadow: inset 0 1px 0 rgba(255, 232, 189, 0.25);
+  }
+
+  .brand h1 {
+    font-family: Georgia, "Palatino Linotype", serif;
+    font-size: 1.12rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    color: var(--gold);
+  }
+
+  .brand .sub {
+    font-size: 0.74rem;
+    color: var(--muted);
+    letter-spacing: 0.03em;
+  }
+
+  .engine-pill {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: rgba(40, 31, 24, 0.88);
+    border: 1px solid var(--border);
+    font-size: 0.76rem;
+    color: var(--ivory);
+  }
+
+  .engine-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--accent-green);
+    box-shadow: 0 0 8px rgba(105, 166, 111, 0.75);
+  }
+
+  .engine-dot.thinking {
+    background: var(--accent-amber);
+    box-shadow: 0 0 10px rgba(226, 157, 71, 0.9);
+    animation: pulseDot 0.9s infinite alternate;
+  }
+
+  @keyframes pulseDot {
+    from { transform: scale(0.85); opacity: 0.7; }
+    to { transform: scale(1.25); opacity: 1; }
+  }
+
+  .header-toggles {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .chip-btn {
+    background: rgba(44, 34, 26, 0.85);
+    color: var(--ivory);
+    border: 1px solid var(--border);
+    padding: 6px 11px;
+    border-radius: 8px;
+    font-size: 0.78rem;
+    cursor: pointer;
+    transition: all 0.16s ease;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .chip-btn:hover {
+    border-color: var(--gold);
+    background: rgba(66, 51, 38, 0.92);
+  }
+
+  .chip-btn.active {
+    background: rgba(223, 192, 136, 0.18);
+    border-color: var(--gold);
+    color: var(--gold);
+  }
+
+  /* Main 3-Column Studio Grid */
+  .studio {
+    max-width: 1520px;
+    margin: 0 auto;
+    padding: 18px 20px 26px;
+    display: grid;
+    grid-template-columns: 280px minmax(440px, 650px) 370px;
+    gap: 20px;
+    align-items: start;
+    justify-content: center;
+  }
+
+  @media (max-width: 1280px) {
+    .studio {
+      grid-template-columns: minmax(420px, 600px) 350px;
+    }
+    .left-col {
+      grid-column: 1 / -1;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 16px;
+    }
+  }
+
+  @media (max-width: 900px) {
+    .studio {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  /* Panels */
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 14px 16px;
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.38);
+  }
+
+  .card + .card { margin-top: 14px; }
+  .left-col .card + .card { margin-top: 14px; }
+  @media (max-width: 1280px) {
+    .left-col .card + .card { margin-top: 0; }
+  }
+
+  .card-title {
+    font-family: Georgia, "Palatino Linotype", serif;
+    font-size: 0.9rem;
+    color: var(--gold);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    margin-bottom: 11px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  /* Persona Selector */
+  .persona-list {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+
+  .persona-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+    border-radius: 10px;
+    border: 1px solid rgba(216, 185, 130, 0.14);
+    background: rgba(24, 18, 14, 0.7);
+    cursor: pointer;
+    transition: all 0.15s ease;
+    text-align: left;
+    color: var(--ivory);
+  }
+
+  .persona-item:hover {
+    border-color: var(--border-strong);
+    background: rgba(45, 35, 27, 0.85);
+  }
+
+  .persona-item.selected {
+    border-color: var(--gold);
+    background: linear-gradient(135deg, rgba(223, 192, 136, 0.16), rgba(45, 35, 27, 0.85));
+  }
+
+  .persona-swatch {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    border: 2px solid rgba(255, 236, 200, 0.35);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .persona-meta { min-width: 0; flex: 1; }
+  .persona-name { font-size: 0.84rem; font-weight: 600; color: var(--ivory); }
+  .persona-title { font-size: 0.72rem; color: var(--gold-dim); margin-top: 1px; }
+
+  /* Controls */
+  .control-row {
+    margin-top: 11px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .control-label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.76rem;
+    color: var(--muted);
+  }
+
+  .control-label strong { color: var(--gold); font-weight: 600; }
+
+  .segmented {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+
+  .seg-btn {
+    padding: 7px 8px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: rgba(24, 18, 14, 0.72);
+    color: var(--muted);
+    font-size: 0.79rem;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+
+  .seg-btn.active {
+    background: rgba(223, 192, 136, 0.18);
+    border-color: var(--gold);
+    color: var(--ivory);
+    font-weight: 600;
+  }
+
+  select, input[type="range"] {
+    width: 100%;
+  }
+
+  select {
+    background: rgba(24, 18, 14, 0.9);
+    color: var(--ivory);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 7px 10px;
+    font-size: 0.8rem;
+    outline: none;
+  }
+
+  input[type="range"] {
+    accent-color: var(--gold);
+    cursor: pointer;
+  }
+
+  .btn-primary {
+    width: 100%;
+    margin-top: 12px;
+    padding: 10px 14px;
+    border-radius: 10px;
+    border: 1px solid var(--gold);
+    background: linear-gradient(135deg, #b88f4c, #7e5c2b);
+    color: #16100a;
+    font-weight: 700;
+    font-size: 0.86rem;
+    letter-spacing: 0.03em;
+    cursor: pointer;
+    transition: filter 0.15s ease, transform 0.1s ease;
+  }
+
+  .btn-primary:hover { filter: brightness(1.1); }
+  .btn-primary:active { transform: translateY(1px); }
+
+  .action-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 7px;
+    margin-top: 8px;
+  }
+
+  .btn-sec {
+    padding: 8px 9px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: rgba(34, 26, 20, 0.85);
+    color: var(--ivory);
+    font-size: 0.78rem;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+
+  .btn-sec:hover { border-color: var(--gold); background: rgba(54, 41, 31, 0.9); }
+  .btn-sec:disabled { opacity: 0.45; cursor: not-allowed; }
+
+  /* Center Board Stage */
+  .board-column {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .player-strip {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 14px;
+    border-radius: 11px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    gap: 10px;
+  }
+
+  .strip-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  .strip-badge {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    flex-shrink: 0;
+  }
+
+  .strip-badge.white { background: #f2e1be; }
+  .strip-badge.black { background: #261e1a; }
+
+  .strip-name {
+    font-weight: 600;
+    font-size: 0.88rem;
+    white-space: nowrap;
+  }
+
+  .captured-tray {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    flex-wrap: wrap;
+    font-size: 0.95rem;
+    color: var(--gold);
+    opacity: 0.92;
+  }
+
+  .mat-diff {
+    font-size: 0.74rem;
+    color: var(--gold);
+    margin-left: 4px;
+    font-weight: 600;
+  }
+
+  .clock-box {
+    font-family: "Consolas", "Cascadia Mono", monospace;
+    font-size: 1.02rem;
+    font-weight: 700;
+    padding: 5px 11px;
+    border-radius: 8px;
+    background: rgba(18, 14, 11, 0.85);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    min-width: 78px;
+    text-align: center;
+  }
+
+  .clock-box.active {
+    color: var(--ivory);
+    border-color: var(--gold);
+    box-shadow: 0 0 12px rgba(223, 192, 136, 0.22);
+  }
+
+  .clock-box.low {
+    color: #ff9c9c;
+    border-color: var(--accent-crimson);
+    background: rgba(110, 25, 25, 0.45);
+  }
+
+  /* Board + Eval Bar Wrapper */
+  .board-row {
+    width: 100%;
+    display: flex;
+    align-items: stretch;
+    gap: 12px;
+    justify-content: center;
+  }
+
+  .eval-bar-wrap {
+    width: 24px;
+    border-radius: 8px;
+    overflow: hidden;
+    border: 1px solid var(--border-strong);
+    background: #231c18;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    box-shadow: inset 0 0 8px rgba(0, 0, 0, 0.5);
+    flex-shrink: 0;
+  }
+
+  .eval-bar-wrap.hidden { display: none; }
+
+  .eval-seg-b { background: #2d2420; transition: flex-basis 0.45s ease; }
+  .eval-seg-d { background: #7f7366; transition: flex-basis 0.45s ease; }
+  .eval-seg-w { background: #ead8b3; transition: flex-basis 0.45s ease; }
+
+  .eval-cp-tag {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 0.62rem;
+    font-weight: 700;
+    font-family: Consolas, monospace;
+    padding: 2px 3px;
+    border-radius: 3px;
+    pointer-events: none;
+    white-space: nowrap;
+  }
+
+  .eval-cp-tag.top { top: 4px; color: #f2e8d5; background: rgba(0, 0, 0, 0.48); }
+  .eval-cp-tag.bot { bottom: 4px; color: #1b140f; background: rgba(255, 244, 224, 0.72); }
+
+  /* 3D Perspective Stage */
+  .board-stage {
+    flex: 1;
+    max-width: 604px;
+    perspective: 1150px;
+  }
+
+  .board-frame {
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    padding: 13px;
+    border-radius: 14px;
+    background:
+      linear-gradient(145deg, #5c3f28 0%, #3a2617 48%, #26180f 100%);
+    border: 2px solid #755336;
+    box-shadow:
+      var(--shadow-heavy),
+      inset 0 2px 4px rgba(255, 225, 175, 0.2),
+      inset 0 -3px 8px rgba(0, 0, 0, 0.6);
+    transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.45s ease;
+    transform-style: preserve-3d;
+    position: relative;
+  }
+
+  .board-frame.otb-3d {
+    transform: rotateX(17deg) scale(0.975);
+    box-shadow:
+      0 34px 65px rgba(0, 0, 0, 0.78),
+      0 12px 0 #2b1b11,
+      0 14px 0 #1b1009,
+      inset 0 2px 4px rgba(255, 225, 175, 0.25);
+  }
+
+  .board-grid {
+    width: 100%;
+    height: 100%;
+    display: grid;
+    grid-template-columns: repeat(8, 1fr);
+    grid-template-rows: repeat(8, 1fr);
+    border-radius: 4px;
+    overflow: hidden;
+    position: relative;
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.45);
+    user-select: none;
+    touch-action: none;
+  }
+
+  .sq {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+  }
+
+  .sq.light { background: var(--sq-light); }
+  .sq.dark  { background: var(--sq-dark); }
+
+  .sq.last-move.light { background: var(--sq-last-l); }
+  .sq.last-move.dark  { background: var(--sq-last-d); }
+
+  .sq.selected {
+    box-shadow: inset 0 0 0 3px #f7dc8a, inset 0 0 18px rgba(247, 220, 138, 0.45);
+  }
+
+  .sq.in-check {
+    background: radial-gradient(circle, #ff5d5d 0%, #b52424 68%, #6d1010 100%) !important;
+  }
+
+  .sq.gaze-sq::after {
+    content: "";
+    position: absolute;
+    inset: 4px;
+    border-radius: 50%;
+    border: 2px dashed rgba(92, 164, 169, 0.72);
+    pointer-events: none;
+    animation: gazePulse 2s ease-in-out infinite;
+  }
+
+  @keyframes gazePulse {
+    0%, 100% { transform: scale(0.92); opacity: 0.45; }
+    50% { transform: scale(1.02); opacity: 0.9; }
+  }
+
+  .coord-rank, .coord-file {
+    position: absolute;
+    font-size: 0.64rem;
+    font-weight: 700;
+    pointer-events: none;
+    opacity: 0.72;
+  }
+  .coord-rank { top: 2px; left: 3px; }
+  .coord-file { bottom: 1px; right: 3px; }
+  .sq.light .coord-rank, .sq.light .coord-file { color: #6e4c30; }
+  .sq.dark  .coord-rank, .sq.dark  .coord-file { color: #e8d4ae; }
+
+  /* Legal move targets */
+  .legal-dot {
+    width: 30%;
+    height: 30%;
+    border-radius: 50%;
+    background: rgba(25, 20, 16, 0.34);
+    pointer-events: none;
+    z-index: 3;
+  }
+
+  .legal-ring {
+    position: absolute;
+    inset: 5%;
+    border-radius: 50%;
+    border: 4px solid rgba(25, 20, 16, 0.36);
+    pointer-events: none;
+    z-index: 3;
+  }
+
+  .piece-wrap {
+    width: 88%;
+    height: 88%;
+    z-index: 4;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: transform 0.14s ease, filter 0.14s ease;
+    filter: drop-shadow(0 4px 4px rgba(0, 0, 0, 0.45));
+    pointer-events: none;
+  }
+
+  .board-frame.otb-3d .piece-wrap {
+    transform: translateY(-4px) rotateX(-13deg) scale(1.04);
+    filter: drop-shadow(0 8px 5px rgba(0, 0, 0, 0.58));
+  }
+
+  .sq:hover .piece-wrap {
+    transform: translateY(-3px) scale(1.04);
+  }
+
+  .board-frame.otb-3d .sq:hover .piece-wrap {
+    transform: translateY(-7px) rotateX(-13deg) scale(1.08);
+  }
+
+  /* Drag ghost & hint arrow SVG overlay */
+  #arrowSvg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 6;
+  }
+
+  #dragGhost {
+    position: fixed;
+    width: 68px;
+    height: 68px;
+    pointer-events: none;
+    z-index: 9999;
+    transform: translate(-50%, -55%) scale(1.12);
+    filter: drop-shadow(0 12px 12px rgba(0, 0, 0, 0.65));
+    display: none;
+  }
+
+  /* Outcome banner under board */
+  .status-banner {
+    width: 100%;
+    padding: 9px 14px;
+    border-radius: 10px;
+    background: rgba(34, 26, 20, 0.9);
+    border: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 0.83rem;
+    color: var(--ivory);
+  }
+
+  .status-banner.outcome {
+    border-color: var(--gold);
+    background: linear-gradient(135deg, rgba(223, 192, 136, 0.2), rgba(44, 33, 24, 0.92));
+    color: var(--gold);
+    font-weight: 600;
+  }
+
+  /* Right Column: Ragnavoxel Humanity Panel */
+  .humanity-header {
+    display: flex;
+    gap: 13px;
+    align-items: center;
+  }
+
+  .portrait-box {
+    width: 96px;
+    height: 106px;
+    border-radius: 12px;
+    border: 1px solid var(--border-strong);
+    background: radial-gradient(circle at 50% 25%, #372a20, #16110d);
+    overflow: hidden;
+    flex-shrink: 0;
+    position: relative;
+    box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.6);
+  }
+
+  .portrait-box.daring {
+    border-color: var(--accent-amber);
+    box-shadow: 0 0 18px rgba(226, 157, 71, 0.32), inset 0 0 16px rgba(226, 157, 71, 0.2);
+  }
+
+  .humanity-id h2 {
+    font-family: Georgia, "Palatino Linotype", serif;
+    font-size: 1.05rem;
+    color: var(--ivory);
+  }
+
+  .humanity-origin {
+    font-size: 0.74rem;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+
+  .mood-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 8px;
+    flex-wrap: wrap;
+  }
+
+  .mood-badge {
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    padding: 3px 8px;
+    border-radius: 999px;
+    border: 1px solid var(--border-strong);
+    background: rgba(223, 192, 136, 0.14);
+    color: var(--gold);
+  }
+
+  .mood-badge.mood-tense { color: #ff9c9c; border-color: #c74b4b; background: rgba(199, 75, 75, 0.18); }
+  .mood-badge.mood-daring { color: #ffd089; border-color: #e29d47; background: rgba(226, 157, 71, 0.22); }
+  .mood-badge.mood-intrigued { color: #8be0e6; border-color: #5ca4a9; background: rgba(92, 164, 169, 0.2); }
+  .mood-badge.mood-confident { color: #9de0a4; border-color: #69a66f; background: rgba(105, 166, 111, 0.18); }
+
+  /* Thought Bubble */
+  .thought-bubble {
+    margin-top: 13px;
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: linear-gradient(155deg, rgba(48, 37, 29, 0.95), rgba(26, 20, 15, 0.95));
+    border: 1px solid var(--border-strong);
+    position: relative;
+    font-family: Georgia, "Palatino Linotype", serif;
+    font-size: 0.92rem;
+    line-height: 1.48;
+    color: #f6eedf;
+    min-height: 68px;
+  }
+
+  .thought-bubble::before {
+    content: "“";
+    position: absolute;
+    top: -6px;
+    left: 10px;
+    font-size: 2rem;
+    color: rgba(223, 192, 136, 0.25);
+    line-height: 1;
+  }
+
+  .thought-sac-tag {
+    display: inline-block;
+    margin-top: 6px;
+    font-family: "Segoe UI", sans-serif;
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: #ffd089;
+    background: rgba(226, 157, 71, 0.18);
+    border: 1px solid rgba(226, 157, 71, 0.5);
+    padding: 2px 7px;
+    border-radius: 5px;
+  }
+
+  /* Physiology ECG & Telemetry Grid */
+  .ecg-wrap {
+    margin-top: 12px;
+    border-radius: 10px;
+    background: rgba(13, 10, 8, 0.88);
+    border: 1px solid rgba(216, 185, 130, 0.18);
+    padding: 8px 10px;
+  }
+
+  .ecg-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 0.73rem;
+    color: var(--muted);
+    margin-bottom: 4px;
+  }
+
+  .ecg-bpm {
+    font-family: Consolas, monospace;
+    font-size: 0.88rem;
+    font-weight: 700;
+    color: #e47878;
+  }
+
+  #ecgCanvas {
+    width: 100%;
+    height: 46px;
+    display: block;
+  }
+
+  .bio-grid {
+    margin-top: 10px;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 7px;
+  }
+
+  .bio-cell {
+    background: rgba(20, 15, 12, 0.8);
+    border: 1px solid rgba(216, 185, 130, 0.14);
+    border-radius: 8px;
+    padding: 7px 8px;
+    text-align: center;
+  }
+
+  .bio-label { font-size: 0.66rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  .bio-val { font-family: Consolas, monospace; font-size: 0.86rem; font-weight: 700; color: var(--gold); margin-top: 2px; }
+
+  /* Expandable accountOf Deliberation */
+  details.account-box {
+    margin-top: 11px;
+    border-radius: 9px;
+    border: 1px solid var(--border);
+    background: rgba(17, 13, 10, 0.82);
+    padding: 7px 10px;
+  }
+
+  details.account-box summary {
+    cursor: pointer;
+    font-size: 0.77rem;
+    color: var(--gold-dim);
+    font-weight: 600;
+    list-style: none;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  details.account-box pre {
+    margin-top: 8px;
+    font-family: Consolas, monospace;
+    font-size: 0.72rem;
+    line-height: 1.45;
+    color: #d9cbb6;
+    white-space: pre-wrap;
+    word-break: break-word;
+    max-height: 175px;
+    overflow-y: auto;
+  }
+
+  /* Move List */
+  .moves-scroll {
+    max-height: 220px;
+    overflow-y: auto;
+    border-radius: 8px;
+    background: rgba(16, 12, 9, 0.78);
+    border: 1px solid rgba(216, 185, 130, 0.14);
+    padding: 6px;
+  }
+
+  .moves-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: Consolas, monospace;
+    font-size: 0.8rem;
+  }
+
+  .moves-table td {
+    padding: 3px 6px;
+  }
+
+  .moves-table tr:nth-child(even) { background: rgba(255, 255, 255, 0.025); }
+  .moves-table .m-num { color: var(--muted); width: 34px; }
+  .moves-table .m-san { color: var(--ivory); }
+  .moves-table .m-san.latest { color: var(--gold); font-weight: 700; }
+
+  /* Promotion Modal */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.68);
+    display: none;
+    place-items: center;
+    z-index: 1000;
+  }
+
+  .modal-backdrop.open { display: grid; }
+
+  .promo-modal {
+    background: #241b15;
+    border: 1px solid var(--gold);
+    border-radius: 14px;
+    padding: 18px 22px;
+    text-align: center;
+    box-shadow: var(--shadow-heavy);
+  }
+
+  .promo-modal h3 {
+    font-family: Georgia, serif;
+    color: var(--gold);
+    margin-bottom: 12px;
+    font-size: 1rem;
+  }
+
+  .promo-choices {
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+  }
+
+  .promo-btn {
+    width: 64px;
+    height: 64px;
+    border-radius: 10px;
+    border: 1px solid var(--border-strong);
+    background: rgba(45, 34, 26, 0.9);
+    cursor: pointer;
+    padding: 6px;
+    transition: transform 0.12s ease, border-color 0.12s ease;
+  }
+
+  .promo-btn:hover {
+    transform: translateY(-3px);
+    border-color: var(--gold);
+    background: rgba(74, 56, 40, 0.95);
+  }
+
+  .toast {
+    position: fixed;
+    bottom: 18px;
+    right: 22px;
+    background: #2c2118;
+    border: 1px solid var(--gold);
+    color: var(--ivory);
+    padding: 9px 14px;
+    border-radius: 9px;
+    font-size: 0.8rem;
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55);
+    opacity: 0;
+    transform: translateY(8px);
+    transition: all 0.2s ease;
+    pointer-events: none;
+    z-index: 1200;
+  }
+
+  .toast.show { opacity: 1; transform: translateY(0); }
+
+  /* Subtle SVG breathing */
+  .avatar-torso { animation: breathe 4.2s ease-in-out infinite; transform-origin: 50px 106px; }
+  @keyframes breathe {
+    0%, 100% { transform: scaleY(1); }
+    50% { transform: scaleY(1.018); }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div class="brand-crest" aria-hidden="true">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+        <path d="M7 20h10v-2H7v2zm1-4h8l1-5-3 2-2-6-2 6-3-2 1 5zM12 3a1.5 1.5 0 100 3 1.5 1.5 0 000-3z" fill="#dfc088"/>
+      </svg>
+    </div>
+    <div>
+      <h1>Ragnavoxel · Over-The-Board GM Studio</h1>
+      <div class="sub">Embodied Connectome · Vulkan 1.4 Cooperative Matrix · Humanity Model</div>
+    </div>
+  </div>
+
+  <div class="engine-pill" id="enginePill">
+    <span class="engine-dot" id="engineDot"></span>
+    <span id="engineInfo">Connecting to Vulkan 1.4 Connectome…</span>
+  </div>
+
+  <div class="header-toggles">
+    <button class="chip-btn active" id="btn3D" title="Toggle Over-The-Board 3D wood perspective">3D OTB Table</button>
+    <button class="chip-btn active" id="btnEval" title="Show/hide WDL evaluation bar">Eval Bar</button>
+    <button class="chip-btn active" id="btnGaze" title="Show opponent gaze fixation ring on board">Gaze Ring</button>
+    <button class="chip-btn active" id="btnAudio" title="Toggle wooden OTB move sounds">Wood Audio</button>
+    <button class="chip-btn" id="btnVoice" title="Toggle spoken opponent commentary (TTS)">Voice TTS</button>
+  </div>
+</header>
+
+<main class="studio">
+  <!-- LEFT COLUMN: Match Setup & Personas -->
+  <section class="left-col">
+    <div class="card">
+      <div class="card-title">
+        <span>Opponent Persona</span>
+        <span style="font-size:0.7rem;color:var(--muted);font-family:sans-serif">Humanity AI</span>
+      </div>
+      <div class="persona-list" id="personaList"></div>
+
+      <div class="control-row">
+        <div class="control-label">
+          <span>Your Color</span>
+        </div>
+        <div class="segmented">
+          <button class="seg-btn active" id="sideWhite">White (Boxwood)</button>
+          <button class="seg-btn" id="sideBlack">Black (Ebony)</button>
+        </div>
+      </div>
+
+      <div class="control-row">
+        <div class="control-label">
+          <span>Time Control</span>
+        </div>
+        <select id="timeControl">
+          <option value="0,0" selected>Unlimited OTB (Relaxed)</option>
+          <option value="900,10">15 + 10 Rapid</option>
+          <option value="600,5">10 + 5 Rapid</option>
+          <option value="300,3">5 + 3 Blitz</option>
+          <option value="180,2">3 + 2 Blitz</option>
+        </select>
+      </div>
+
+      <div class="control-row">
+        <div class="control-label">
+          <span>Vulkan MCTS Strength</span>
+          <strong id="nodesLabel">Auto</strong>
+        </div>
+        <input type="range" id="nodesSlider" min="0" max="2048" step="64" value="0" />
+      </div>
+
+      <button class="btn-primary" id="btnNewGame">Start New Over-The-Board Match</button>
+
+      <div class="action-grid">
+        <button class="btn-sec" id="btnUndo">Takeback</button>
+        <button class="btn-sec" id="btnHint">GM Hint</button>
+        <button class="btn-sec" id="btnFlip">Flip Board</button>
+        <button class="btn-sec" id="btnCopyPgn">Copy PGN</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span>Score Sheet</span>
+        <button class="chip-btn" id="btnDlPgn" style="padding:3px 8px;font-size:0.7rem">Download .pgn</button>
+      </div>
+      <div class="moves-scroll" id="movesScroll">
+        <table class="moves-table"><tbody id="movesBody"></tbody></table>
+      </div>
+    </div>
+  </section>
+
+  <!-- CENTER COLUMN: Over-The-Board Table -->
+  <section class="board-column">
+    <div class="player-strip" id="topStrip">
+      <div class="strip-left">
+        <span class="strip-badge black" id="topColorDot"></span>
+        <span class="strip-name" id="topName">Grandmaster Sigrid</span>
+        <div class="captured-tray" id="topCaptured"></div>
+      </div>
+      <div class="clock-box" id="topClock">∞</div>
+    </div>
+
+    <div class="board-row">
+      <div class="eval-bar-wrap" id="evalBar">
+        <div class="eval-seg-b" id="evalSegB" style="flex-basis:31%"></div>
+        <div class="eval-seg-d" id="evalSegD" style="flex-basis:34%"></div>
+        <div class="eval-seg-w" id="evalSegW" style="flex-basis:35%"></div>
+        <div class="eval-cp-tag top" id="evalTagTop">0.0</div>
+        <div class="eval-cp-tag bot" id="evalTagBot"></div>
+      </div>
+
+      <div class="board-stage">
+        <div class="board-frame otb-3d" id="boardFrame">
+          <div class="board-grid" id="boardGrid">
+            <svg id="arrowSvg" viewBox="0 0 800 800"></svg>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="player-strip" id="botStrip">
+      <div class="strip-left">
+        <span class="strip-badge white" id="botColorDot"></span>
+        <span class="strip-name" id="botName">You (Over-The-Board)</span>
+        <div class="captured-tray" id="botCaptured"></div>
+      </div>
+      <div class="clock-box" id="botClock">∞</div>
+    </div>
+
+    <div class="status-banner" id="statusBanner">
+      <span id="statusText">Your move — sit across the oak board and play.</span>
+      <span id="telemetryMini" style="font-family:Consolas,monospace;font-size:0.75rem;color:var(--gold-dim)"></span>
+    </div>
+  </section>
+
+  <!-- RIGHT COLUMN: Ragnavoxel Humanity Model -->
+  <section class="right-col">
+    <div class="card">
+      <div class="card-title">
+        <span>Ragnavoxel Humanity Model</span>
+        <span id="iqBadge" style="font-family:Consolas,monospace;font-size:0.74rem;color:var(--gold)">IQ 152</span>
+      </div>
+
+      <div class="humanity-header">
+        <div class="portrait-box" id="portraitBox">
+          <svg id="avatarSvg" viewBox="0 0 100 110" width="96" height="106" aria-label="Opponent Portrait">
+            <defs>
+              <radialGradient id="skinGrad" cx="50%" cy="38%" r="55%">
+                <stop offset="0%" stop-color="#f2d5bd"/>
+                <stop offset="100%" stop-color="#cca384"/>
+              </radialGradient>
+              <linearGradient id="cloakGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" id="cloakStop1" stop-color="#375470"/>
+                <stop offset="100%" id="cloakStop2" stop-color="#1b2b3a"/>
+              </linearGradient>
+            </defs>
+            <!-- Candle ambient rim -->
+            <circle cx="50" cy="46" r="40" fill="rgba(223,192,136,0.08)"/>
+            <!-- Cloak & Shoulders -->
+            <g class="avatar-torso">
+              <path d="M10 112 C12 82, 26 74, 50 74 C74 74, 88 82, 90 112 Z" fill="url(#cloakGrad)"/>
+              <path d="M36 76 L50 96 L64 76" fill="none" stroke="rgba(235,208,160,0.45)" stroke-width="2"/>
+              <rect x="43" y="64" width="14" height="14" rx="5" fill="#c99f7f"/>
+            </g>
+            <!-- Hair Back -->
+            <path id="hairBack" d="M22 46 C20 20, 34 10, 50 10 C66 10, 80 20, 78 46 C80 65, 76 80, 70 86 L30 86 C24 80, 20 65, 22 46 Z" fill="#d7b57c"/>
+            <!-- Head / Face -->
+            <ellipse cx="50" cy="45" rx="22" ry="25" fill="url(#skinGrad)"/>
+            <!-- Hair Front / Nordic Braid Crown -->
+            <path id="hairFront" d="M27 38 C28 19, 39 13, 50 13 C61 13, 72 19, 73 38 C67 27, 58 23, 50 24 C42 23, 33 27, 27 38 Z" fill="#d7b57c"/>
+            <!-- Eyebrows -->
+            <path id="browL" d="M35 38 Q41 35 46 37" stroke="#5b4330" stroke-width="2.1" stroke-linecap="round" fill="none"/>
+            <path id="browR" d="M54 37 Q59 35 65 38" stroke="#5b4330" stroke-width="2.1" stroke-linecap="round" fill="none"/>
+            <!-- Eyes (with live gaze + pupil dilation) -->
+            <g id="eyesGroup">
+              <ellipse cx="41" cy="44" rx="5.2" ry="3.4" fill="#fbf7f0"/>
+              <ellipse cx="59" cy="44" rx="5.2" ry="3.4" fill="#fbf7f0"/>
+              <g id="irisL" transform="translate(0,0)">
+                <circle id="irisColorL" cx="41" cy="44" r="2.7" fill="#5a8db8"/>
+                <circle id="pupilL" cx="41" cy="44" r="1.4" fill="#111"/>
+                <circle cx="40.1" cy="43.1" r="0.6" fill="#fff" opacity="0.85"/>
+              </g>
+              <g id="irisR" transform="translate(0,0)">
+                <circle id="irisColorR" cx="59" cy="44" r="2.7" fill="#5a8db8"/>
+                <circle id="pupilR" cx="59" cy="44" r="1.4" fill="#111"/>
+                <circle cx="58.1" cy="43.1" r="0.6" fill="#fff" opacity="0.85"/>
+              </g>
+              <!-- Eyelids for natural blink -->
+              <rect id="lidL" x="35" y="40" width="12" height="0" rx="2" fill="#dbb496"/>
+              <rect id="lidR" x="53" y="40" width="12" height="0" rx="2" fill="#dbb496"/>
+            </g>
+            <!-- Nose & Mouth -->
+            <path d="M50 45 L48.8 53 L51.4 53.5" stroke="#b5896a" stroke-width="1.3" stroke-linecap="round" fill="none"/>
+            <path id="mouthPath" d="M43 59 Q50 62 57 59" stroke="#8e5648" stroke-width="1.9" stroke-linecap="round" fill="none"/>
+          </svg>
+        </div>
+
+        <div class="humanity-id">
+          <h2 id="oppName">Grandmaster Sigrid</h2>
+          <div class="humanity-origin" id="oppOrigin">Greywick · 8-Hop 195k-KC Connectome</div>
+          <div class="mood-row">
+            <span class="mood-badge" id="moodBadge">CALM</span>
+            <span class="mood-badge" id="daringBadge" style="border-color:rgba(216,185,130,0.28);background:transparent;color:var(--muted)">Daring 52</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="thought-bubble" id="thoughtBubble">
+        <div id="thoughtText">Shall we begin? Take your time—I like a sharp game over the board.</div>
+        <div id="sacTag" class="thought-sac-tag" style="display:none">★ MBON Creative Sacrifice</div>
+      </div>
+
+      <div class="ecg-wrap">
+        <div class="ecg-top">
+          <span>Cardiovascular Pulse (Heartbeat)</span>
+          <span class="ecg-bpm" id="bpmReadout">62.0 BPM</span>
+        </div>
+        <canvas id="ecgCanvas" width="320" height="46"></canvas>
+      </div>
+
+      <div class="bio-grid">
+        <div class="bio-cell">
+          <div class="bio-label">Pupil</div>
+          <div class="bio-val" id="pupilReadout">3.60 mm</div>
+        </div>
+        <div class="bio-cell">
+          <div class="bio-label">Gaze Fixation</div>
+          <div class="bio-val" id="gazeReadout">e4</div>
+        </div>
+        <div class="bio-cell">
+          <div class="bio-label">Sacrifices</div>
+          <div class="bio-val" id="sacCountReadout">0</div>
+        </div>
+      </div>
+
+      <details class="account-box" id="accountDetails">
+        <summary>
+          <span>Deliberation Account (ChessMind::accountOf)</span>
+          <span id="slotsSummary" style="font-family:Consolas,monospace;font-size:0.7rem;color:var(--muted)">0 slots</span>
+        </summary>
+        <pre id="accountText">Play a move to see the Connectome's MultiPV deliberation, heartbeat slots, and Vulkan 1.4 evaluation breakdown.</pre>
+      </details>
+    </div>
+  </section>
+</main>
+
+<!-- Promotion Modal -->
+<div class="modal-backdrop" id="promoModal">
+  <div class="promo-modal">
+    <h3>Choose Promotion Piece</h3>
+    <div class="promo-choices" id="promoChoices"></div>
+  </div>
+</div>
+
+<!-- Drag Ghost & Toast -->
+<div id="dragGhost"></div>
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  // ===== STAUNTON BOXWOOD & EBONY SVG PIECES (Ragnavoxel Palette) =====
+  function pieceSvg(code) {
+    const isW = code === code.toUpperCase();
+    const t = code.toLowerCase();
+    const fill = isW ? "#f3e1b8" : "#2f2520";
+    const shade = isW ? "#cbb07a" : "#18120f";
+    const stroke = isW ? "#3b2c20" : "#d8be90";
+    const sw = isW ? "1.65" : "1.35";
+    const hi = isW ? "#fff5dd" : "#5a493e";
+
+    const shapes = {
+      p: `
+        <path d="M22.5 9c-2.21 0-4 1.79-4 4 0 .89.29 1.71.78 2.38C17.33 16.5 16 18.59 16 21c0 2.03.94 3.84 2.41 5.03-3 1.06-7.41 5.55-7.41 13.47h23c0-7.92-4.41-12.41-7.41-13.47 1.47-1.19 2.41-3 2.41-5.03 0-2.41-1.33-4.5-3.28-5.62.49-.67.78-1.49.78-2.38 0-2.21-1.79-4-4-4z"
+          fill="${fill}" stroke="${stroke}" stroke-width="${sw}" stroke-linecap="round"/>
+        <path d="M12.5 37.5h20" stroke="${shade}" stroke-width="2" stroke-linecap="round"/>
+        <circle cx="21" cy="12" r="1.2" fill="${hi}" opacity="0.7"/>`,
+      r: `
+        <g fill="${fill}" stroke="${stroke}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M9 39h27v-3H9v3zM12 36v-4h21v4H12zM11 14V9h4v2h5V9h5v2h5V9h4v5"/>
+          <path d="M34 14l-3 3H14l-3-3"/>
+          <path d="M31 17v12.5H14V17"/>
+          <path d="M31 29.5l1.5 2.5h-20l1.5-2.5"/>
+        </g>
+        <path d="M14 29.5h17M14 17h17" stroke="${shade}" stroke-width="1.3"/>`,
+      n: `
+        <g fill="${fill}" stroke="${stroke}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M22 10c10.5 1 16.5 8 16 29H15c0-9 10-6.5 8-21"/>
+          <path d="M24 18c.38 2.91-5.55 7.37-8 9-3 2-2.82 4.34-5 4-1.042-.94 1.41-3.04 0-3-1 0 .19 1.23-1 2-1 0-4.003 1-4-4 0-2 6-12 6-12s1.89-1.9 2-3.5c-.73-.994-.5-2-.5-3 1-1 3 2.5 3 2.5h2s.78-1.992 2.5-3c1 0 1 3 1 3"/>
+        </g>
+        <circle cx="15" cy="15.5" r="1.15" fill="${stroke}"/>
+        <path d="M10.5 38.5h28" stroke="${shade}" stroke-width="1.8" stroke-linecap="round"/>`,
+      b: `
+        <g fill="${fill}" stroke="${stroke}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M9 36c3.39-.97 10.11.43 13.5-2 3.39 2.43 10.11 1.03 13.5 2 0 0 1.65.54 3 2-.68.97-1.65.99-3 .5-3.39-.97-10.11.46-13.5-1-3.39 1.46-10.11.03-13.5 1-1.354.49-2.323.47-3-.5 1.354-1.94 3-2 3-2z"/>
+          <path d="M15 32c2.5 2.5 12.5 2.5 15 0 .5-1.5 0-2 0-2 0-2.5-2.5-4-2.5-4 5.5-1.5 6-11.5-5-15.5-11 4-10.5 14-5 15.5 0 0-2.5 1.5-2.5 4 0 0-.5.5 0 2z"/>
+          <circle cx="22.5" cy="8" r="2.5"/>
+        </g>
+        <path d="M17.5 26h10M15 30h15M22.5 15.5v5M20 18h5" stroke="${stroke}" stroke-width="1.4" stroke-linecap="round" fill="none"/>`,
+      q: `
+        <g fill="${fill}" stroke="${stroke}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="6" cy="12" r="2.3"/><circle cx="14" cy="9" r="2.3"/>
+          <circle cx="22.5" cy="8" r="2.3"/><circle cx="31" cy="9" r="2.3"/>
+          <circle cx="39" cy="12" r="2.3"/>
+          <path d="M9 26c8.5-1.5 21-1.5 27 0l2.5-12.5L31 25l-.3-14.1-5.2 13.6-3-14.5-3 14.5-5.2-13.6L14 25 6.5 13.5 9 26z"/>
+          <path d="M9 26c0 2 1.5 2 2.5 4 1 1.5 1 1 .5 3.5-1.5 1-1.5 2.5-1.5 2.5-1.5 1.5.5 2.5.5 2.5 6.5 1 16.5 1 23 0 0 0 1.5-1 0-2.5 0 0 .5-1.5-1-2.5-.5-2.5-.5-2 .5-3.5 1-2 2.5-2 2.5-4-8.5-1.5-18.5-1.5-27 0z"/>
+        </g>
+        <path d="M11.5 30c3.5-1 18.5-1 22 0M12 33.5c6-1 15-1 21 0" stroke="${shade}" stroke-width="1.35" fill="none"/>`,
+      k: `
+        <g fill="${fill}" stroke="${stroke}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M22.5 11.63V6M20 8h5" fill="none"/>
+          <path d="M22.5 25s4.5-7.5 3-10.5c0 0-1-2.5-3-2.5s-3 2.5-3 2.5c-1.5 3 3 10.5 3 10.5"/>
+          <path d="M11.5 37c5.5 3.5 15.5 3.5 21 0v-7s9-4.5 6-10.5c-4-6.5-13.5-3.5-16 4V27v-3.5c-3.5-7.5-13-10.5-16-4-3 6 5 10 5 10V37z"/>
+        </g>
+        <path d="M11.5 30c5.5-3 15.5-3 21 0M11.5 33.5c5.5-3 15.5-3 21 0M11.5 37c5.5-3 15.5-3 21 0" stroke="${shade}" stroke-width="1.35" fill="none"/>`
+    };
+    return `<svg viewBox="0 0 45 45" width="100%" height="100%">${shapes[t] || ""}</svg>`;
+  }
+
+  const UNICODE_CAP = { q:"♛", r:"♜", b:"♝", n:"♞", p:"♟", Q:"♕", R:"♖", B:"♗", N:"♘", P:"♙" };
+  const PIECE_VAL = { q:9, r:5, b:3, n:3, p:1, Q:9, R:5, B:3, N:3, P:1 };
+  const FILES = ["a","b","c","d","e","f","g","h"];
+
+  // ===== WEB AUDIO WOODEN OTB FOLEY =====
+  let audioCtx = null;
+  function ensureAudio() {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    return audioCtx;
+  }
+
+  function playWoodSound(type = "move") {
+    if (!prefs.audio) return;
+    try {
+      const ctx = ensureAudio();
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      const filter = ctx.createBiquadFilter();
+      filter.type = "bandpass";
+
+      if (type === "capture") {
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(240, now);
+        osc.frequency.exponentialRampToValueAtTime(75, now + 0.085);
+        filter.frequency.setValueAtTime(520, now);
+        gain.gain.setValueAtTime(0.32, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.095);
+      } else if (type === "check") {
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(540, now);
+        osc.frequency.exponentialRampToValueAtTime(380, now + 0.18);
+        filter.frequency.setValueAtTime(900, now);
+        gain.gain.setValueAtTime(0.22, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+      } else {
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(175, now);
+        osc.frequency.exponentialRampToValueAtTime(62, now + 0.065);
+        filter.frequency.setValueAtTime(340, now);
+        gain.gain.setValueAtTime(0.26, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.075);
+      }
+      osc.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.25);
+    } catch (_) {}
+  }
+
+  function speakThought(text) {
+    if (!prefs.voice || !("speechSynthesis" in window) || !text) return;
+    try {
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.rate = 0.96;
+      u.pitch = 1.02;
+      window.speechSynthesis.speak(u);
+    } catch (_) {}
+  }
+
+  // ===== APPLICATION STATE =====
+  let state = null;
+  let flipped = false;
+  let selectedSq = null;
+  let thinking = false;
+  let hints = [];
+  let pendingPromo = null;
+  let chosenSide = "w";
+  let chosenPersona = "sigrid_gm";
+  let chosenNodes = 0;
+
+  const prefs = {
+    otb3d: true,
+    evalBar: true,
+    gaze: true,
+    audio: true,
+    voice: false,
+  };
+
+  // Clocks (in seconds, null = unlimited)
+  let clockBase = 0;
+  let clockInc = 0;
+  let whiteSec = 0;
+  let blackSec = 0;
+  let clockTimer = null;
+  let lastTickMs = 0;
+
+  // Drag state
+  let dragFrom = null;
+  let dragActive = false;
+  let dragStartX = 0, dragStartY = 0;
+
+  // DOM helpers
+  const $ = id => document.getElementById(id);
+
+  function showToast(msg) {
+    const t = $("toast");
+    t.textContent = msg;
+    t.classList.add("show");
+    clearTimeout(t._tm);
+    t._tm = setTimeout(() => t.classList.remove("show"), 2300);
+  }
+
+  function parseFenBoard(fen) {
+    const map = {};
+    const rows = fen.split(" ")[0].split("/");
+    for (let r = 0; r < 8; r++) {
+      let f = 0;
+      for (const ch of rows[r]) {
+        if (ch >= "1" && ch <= "8") {
+          f += parseInt(ch, 10);
+        } else {
+          map[FILES[f] + (8 - r)] = ch;
+          f++;
+        }
+      }
+    }
+    return map;
+  }
+
+  function isPlayerTurn() {
+    return state && !state.outcome.over && state.turn === state.player_color;
+  }
+
+  // ===== API CALLS =====
+  async function api(path, body = null) {
+    const opt = body ? {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    } : { method: "GET" };
+    const resp = await fetch(path, opt);
+    const data = await resp.json();
+    if (!resp.ok) throw new Error(data.error || "API error");
+    return data;
+  }
+
+  async function refreshState() {
+    state = await api("/api/state");
+    chosenPersona = state.humanity.persona.id;
+    chosenSide = state.player_color;
+    flipped = (state.player_color === "b");
+    renderAll();
+  }
+
+  async function startNewGame() {
+    if (thinking) return;
+    const [bSec, inc] = $("timeControl").value.split(",").map(Number);
+    clockBase = bSec;
+    clockInc = inc;
+    whiteSec = bSec;
+    blackSec = bSec;
+    selectedSq = null;
+    hints = [];
+    state = await api("/api/new", {
+      player_color: chosenSide,
+      persona: chosenPersona,
+      nodes: chosenNodes,
+    });
+    flipped = (chosenSide === "b");
+    renderAll();
+    updateClockDisplay();
+    startClockLoop();
+    if (state.turn !== state.player_color && !state.outcome.over) {
+      await triggerEngineMove();
+    }
+  }
+
+  async function playMoveUci(uci) {
+    if (thinking || !isPlayerTurn()) return;
+    selectedSq = null;
+    hints = [];
+    try {
+      state = await api("/api/move", { uci });
+      if (clockBase > 0) {
+        if (state.player_color === "w") whiteSec += clockInc;
+        else blackSec += clockInc;
+      }
+      playWoodSound(state.in_check ? "check" : (state.last_move?.capture ? "capture" : "move"));
+      renderAll();
+      if (!state.outcome.over && state.turn !== state.player_color) {
+        await triggerEngineMove();
+      }
+    } catch (err) {
+      showToast(err.message);
+    }
+  }
+
+  async function triggerEngineMove() {
+    if (thinking || !state || state.outcome.over) return;
+    thinking = true;
+    setThinkingUi(true);
+    try {
+      const oppSec = state.player_color === "w" ? blackSec : whiteSec;
+      const timeLow = clockBase > 0 && oppSec < 30;
+      state = await api("/api/think", { time_low: timeLow });
+      if (clockBase > 0) {
+        if (state.player_color === "w") blackSec += clockInc;
+        else whiteSec += clockInc;
+      }
+      playWoodSound(state.in_check ? "check" : (state.last_move?.capture ? "capture" : "move"));
+      renderAll();
+      speakThought(state.humanity.thought);
+    } catch (err) {
+      showToast("Engine error: " + err.message);
+    } finally {
+      thinking = false;
+      setThinkingUi(false);
+    }
+  }
+
+  function setThinkingUi(isOn) {
+    $("engineDot").classList.toggle("thinking", isOn);
+    if (isOn) {
+      $("statusText").textContent = `${state.humanity.persona.name} is calculating over the board…`;
+    } else if (state) {
+      updateStatusBanner();
+    }
+  }
+
+  // ===== RENDERING =====
+  function renderAll() {
+    if (!state) return;
+    renderPersonas();
+    renderBoard();
+    renderStrips();
+    renderEvalBar();
+    renderHumanity();
+    renderMoves();
+    renderEnginePill();
+    updateStatusBanner();
+    renderArrows();
+  }
+
+  function renderEnginePill() {
+    const e = state.engine;
+    const npsTxt = e.nps > 0 ? ` · ${e.nps} evals/s` : "";
+    $("engineInfo").textContent = `${e.model} · ${e.nodes} nodes${npsTxt}`;
+    $("telemetryMini").textContent = e.time_ms > 0 ? `Last think: ${(e.time_ms/1000).toFixed(2)}s · ${e.nps} GPU evals/s` : "";
+  }
+
+  function renderPersonas() {
+    const list = $("personaList");
+    list.innerHTML = "";
+    for (const p of state.humanity.personas) {
+      const btn = document.createElement("button");
+      btn.className = "persona-item" + (p.id === chosenPersona ? " selected" : "");
+      btn.innerHTML = `
+        <div class="persona-swatch" style="background:linear-gradient(135deg,${p.avatar_hair} 0 46%,${p.avatar_cloak} 46% 100%)"></div>
+        <div class="persona-meta">
+          <div class="persona-name">${p.name}</div>
+          <div class="persona-title">${p.title}</div>
+        </div>`;
+      btn.onclick = async () => {
+        chosenPersona = p.id;
+        if (!thinking) {
+          state = await api("/api/persona", { persona: p.id, nodes: chosenNodes });
+          renderAll();
+        }
+      };
+      list.appendChild(btn);
+    }
+
+    $("sideWhite").classList.toggle("active", chosenSide === "w");
+    $("sideBlack").classList.toggle("active", chosenSide === "b");
+    $("nodesLabel").textContent = chosenNodes === 0 ? `Persona (${state.humanity.persona.nodes})` : `${chosenNodes} nodes`;
+  }
+
+  function renderBoard() {
+    const grid = $("boardGrid");
+    const svg = $("arrowSvg");
+    grid.innerHTML = "";
+    const pieces = parseFenBoard(state.fen);
+    const legalFrom = selectedSq ? (state.legal[selectedSq] || []) : [];
+    const legalTargets = new Map();
+    for (const m of legalFrom) legalTargets.set(m.to, m);
+
+    const ranks = flipped ? [1,2,3,4,5,6,7,8] : [8,7,6,5,4,3,2,1];
+    const files = flipped ? [7,6,5,4,3,2,1,0] : [0,1,2,3,4,5,6,7];
+
+    for (let rIdx = 0; rIdx < 8; rIdx++) {
+      for (let fIdx = 0; fIdx < 8; fIdx++) {
+        const r = ranks[rIdx];
+        const f = files[fIdx];
+        const sq = FILES[f] + r;
+        const isLight = (f + r) % 2 === 1;
+
+        const el = document.createElement("div");
+        el.className = "sq " + (isLight ? "light" : "dark");
+        el.dataset.sq = sq;
+
+        if (state.last_move && (state.last_move.from === sq || state.last_move.to === sq)) {
+          el.classList.add("last-move");
+        }
+        if (selectedSq === sq) el.classList.add("selected");
+        if (state.check_sq === sq) el.classList.add("in-check");
+        if (prefs.gaze && state.humanity.gaze_sq === sq) el.classList.add("gaze-sq");
+
+        if (fIdx === 0) {
+          const cr = document.createElement("span");
+          cr.className = "coord-rank";
+          cr.textContent = r;
+          el.appendChild(cr);
+        }
+        if (rIdx === 7) {
+          const cf = document.createElement("span");
+          cf.className = "coord-file";
+          cf.textContent = FILES[f];
+          el.appendChild(cf);
+        }
+
+        const pc = pieces[sq];
+        if (pc) {
+          const pw = document.createElement("div");
+          pw.className = "piece-wrap";
+          pw.innerHTML = pieceSvg(pc);
+          el.appendChild(pw);
+        }
+
+        if (legalTargets.has(sq)) {
+          const ind = document.createElement("div");
+          ind.className = pc ? "legal-ring" : "legal-dot";
+          el.appendChild(ind);
+        }
+
+        el.addEventListener("pointerdown", (ev) => onSquarePointerDown(ev, sq, pc));
+        grid.appendChild(el);
+      }
+    }
+    grid.appendChild(svg);
+  }
+
+  function sqCenter(sq) {
+    const f = FILES.indexOf(sq[0]);
+    const r = parseInt(sq[1], 10);
+    const col = flipped ? (7 - f) : f;
+    const row = flipped ? (r - 1) : (8 - r);
+    return { x: col * 100 + 50, y: row * 100 + 50 };
+  }
+
+  function renderArrows() {
+    const svg = $("arrowSvg");
+    svg.innerHTML = `
+      <defs>
+        <marker id="ahGold" markerWidth="6" markerHeight="6" refX="4.2" refY="3" orient="auto">
+          <path d="M0,0 L6,3 L0,6 Z" fill="rgba(236, 194, 96, 0.92)"/>
+        </marker>
+        <marker id="ahTeal" markerWidth="6" markerHeight="6" refX="4.2" refY="3" orient="auto">
+          <path d="M0,0 L6,3 L0,6 Z" fill="rgba(92, 164, 169, 0.78)"/>
+        </marker>
+      </defs>`;
+    hints.forEach((h, idx) => {
+      const a = sqCenter(h.from);
+      const b = sqCenter(h.to);
+      const dx = b.x - a.x, dy = b.y - a.y;
+      const len = Math.hypot(dx, dy) || 1;
+      const sx = a.x + (dx / len) * 18;
+      const sy = a.y + (dy / len) * 18;
+      const ex = b.x - (dx / len) * 20;
+      const ey = b.y - (dy / len) * 20;
+      const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+      line.setAttribute("x1", sx);
+      line.setAttribute("y1", sy);
+      line.setAttribute("x2", ex);
+      line.setAttribute("y2", ey);
+      line.setAttribute("stroke", idx === 0 ? "rgba(236, 194, 96, 0.88)" : "rgba(92, 164, 169, 0.65)");
+      line.setAttribute("stroke-width", idx === 0 ? "12" : "8");
+      line.setAttribute("stroke-linecap", "round");
+      line.setAttribute("marker-end", idx === 0 ? "url(#ahGold)" : "url(#ahTeal)");
+      svg.appendChild(line);
+    });
+  }
+
+  function renderStrips() {
+    const topIsWhite = flipped;
+    const oppName = state.humanity.persona.name;
+    const topIsOpp = topIsWhite !== (state.player_color === "w");
+
+    $("topName").textContent = topIsOpp ? oppName : "You (Over-The-Board)";
+    $("botName").textContent = topIsOpp ? "You (Over-The-Board)" : oppName;
+    $("topColorDot").className = "strip-badge " + (topIsWhite ? "white" : "black");
+    $("botColorDot").className = "strip-badge " + (topIsWhite ? "black" : "white");
+
+    const wCaps = state.captured.white || [];
+    const bCaps = state.captured.black || [];
+    const wScore = wCaps.reduce((s, c) => s + (PIECE_VAL[c] || 0), 0);
+    const bScore = bCaps.reduce((s, c) => s + (PIECE_VAL[c] || 0), 0);
+
+    const fmtCap = (arr, diff) =>
+      arr.map(c => UNICODE_CAP[c] || "").join("") + (diff > 0 ? `<span class="mat-diff">+${diff}</span>` : "");
+
+    $("topCaptured").innerHTML = topIsWhite ? fmtCap(wCaps, wScore - bScore) : fmtCap(bCaps, bScore - wScore);
+    $("botCaptured").innerHTML = topIsWhite ? fmtCap(bCaps, bScore - wScore) : fmtCap(wCaps, wScore - bScore);
+    updateClockDisplay();
+  }
+
+  function renderEvalBar() {
+    const wdl = state.humanity.wdl_white || [350, 340, 310];
+    const sum = Math.max(1, wdl[0] + wdl[1] + wdl[2]);
+    const wPct = (wdl[0] / sum) * 100;
+    const dPct = (wdl[1] / sum) * 100;
+    const bPct = (wdl[2] / sum) * 100;
+
+    $("evalBar").style.flexDirection = flipped ? "column-reverse" : "column";
+    $("evalSegB").style.flexBasis = bPct + "%";
+    $("evalSegD").style.flexBasis = dPct + "%";
+    $("evalSegW").style.flexBasis = wPct + "%";
+
+    const cpWhite = state.player_color === "w" ? -state.humanity.cp_opp : state.humanity.cp_opp;
+    const cpStr = (cpWhite >= 0 ? "+" : "") + (cpWhite / 100).toFixed(1);
+    const whiteWinning = cpWhite >= 0;
+    const showOnTop = flipped ? whiteWinning : !whiteWinning;
+    if (showOnTop) {
+      $("evalTagTop").textContent = cpStr;
+      $("evalTagBot").textContent = "";
+    } else {
+      $("evalTagBot").textContent = cpStr;
+      $("evalTagTop").textContent = "";
+    }
+  }
+
+  function renderHumanity() {
+    const h = state.humanity;
+    const p = h.persona;
+    $("oppName").textContent = p.name;
+    $("oppOrigin").textContent = p.origin;
+    $("iqBadge").textContent = `IQ ${p.iq}`;
+    $("daringBadge").textContent = `Daring ${p.daring}`;
+    $("thoughtText").textContent = h.thought || p.greeting;
+    $("sacTag").style.display = h.creative ? "inline-block" : "none";
+    $("portraitBox").classList.toggle("daring", !!h.creative);
+
+    const mb = $("moodBadge");
+    mb.textContent = h.mood.toUpperCase();
+    mb.className = "mood-badge mood-" + h.mood;
+
+    $("bpmReadout").textContent = `${Number(h.bpm).toFixed(1)} BPM`;
+    $("pupilReadout").textContent = `${Number(h.pupil_mm).toFixed(2)} mm`;
+    $("gazeReadout").textContent = h.gaze_sq || "e4";
+    $("sacCountReadout").textContent = String(h.sacrifices || 0);
+    $("slotsSummary").textContent = `${h.slots || 0} slots`;
+    if (h.account) $("accountText").textContent = h.account;
+
+    // Update Avatar Colors, Gaze, Pupil Dilation & Mood Expression
+    $("hairBack").setAttribute("fill", p.avatar_hair);
+    $("hairFront").setAttribute("fill", p.avatar_hair);
+    $("cloakStop1").setAttribute("stop-color", p.avatar_cloak);
+    $("irisColorL").setAttribute("fill", p.avatar_eyes);
+    $("irisColorR").setAttribute("fill", p.avatar_eyes);
+
+    // Pupil radius from pupil_mm (3.0 -> 1.15, 6.2 -> 2.15)
+    const pr = Math.max(1.05, Math.min(2.25, 0.55 + (h.pupil_mm - 2.2) * 0.42));
+    $("pupilL").setAttribute("r", pr.toFixed(2));
+    $("pupilR").setAttribute("r", pr.toFixed(2));
+
+    // Eye gaze vector toward gaze_sq
+    updateAvatarGaze(h.gaze_sq || "e4");
+
+    // Eyebrows & mouth by mood
+    const brows = {
+      calm:      ["M35 38 Q41 35 46 37", "M54 37 Q59 35 65 38", "M43 59 Q50 61.5 57 59"],
+      focused:   ["M35 37 Q41 36 46 39", "M54 39 Q59 36 65 37", "M44 59 Q50 59.5 56 59"],
+      intrigued: ["M35 36 Q41 33 46 37", "M54 38 Q59 36 65 38", "M44 59 Q50 62.5 57 58"],
+      tense:     ["M35 39 Q41 36 46 40", "M54 40 Q59 36 65 39", "M44 60.5 Q50 58 56 60.5"],
+      confident: ["M35 37 Q41 34 46 37", "M54 37 Q59 34 65 37", "M42 58.5 Q50 63.5 58 58.5"],
+      daring:    ["M35 36 Q41 34 46 39", "M54 39 Q59 34 65 36", "M42 58 Q50 64 58 57.5"],
+    };
+    const b = brows[h.mood] || brows.calm;
+    $("browL").setAttribute("d", b[0]);
+    $("browR").setAttribute("d", b[1]);
+    $("mouthPath").setAttribute("d", b[2]);
+  }
+
+  function updateAvatarGaze(sq) {
+    if (!sq || sq.length < 2) return;
+    const f = FILES.indexOf(sq[0]);
+    const r = parseInt(sq[1], 10);
+    if (f < 0 || isNaN(r)) return;
+    // Relative to opponent looking across the board
+    const gx = ((f - 3.5) / 3.5) * 1.9 * (flipped ? -1 : 1);
+    const gy = ((4.5 - r) / 3.5) * 1.15 * (flipped ? -1 : 1) + 0.45;
+    $("irisL").setAttribute("transform", `translate(${gx.toFixed(2)},${gy.toFixed(2)})`);
+    $("irisR").setAttribute("transform", `translate(${gx.toFixed(2)},${gy.toFixed(2)})`);
+  }
+
+  function renderMoves() {
+    const tbody = $("movesBody");
+    tbody.innerHTML = "";
+    const sans = state.moves_san || [];
+    for (let i = 0; i < sans.length; i += 2) {
+      const tr = document.createElement("tr");
+      const n = Math.floor(i / 2) + 1;
+      const wLatest = (i === sans.length - 1) ? " latest" : "";
+      const bLatest = (i + 1 === sans.length - 1) ? " latest" : "";
+      tr.innerHTML = `
+        <td class="m-num">${n}.</td>
+        <td class="m-san${wLatest}">${sans[i] || ""}</td>
+        <td class="m-san${bLatest}">${sans[i + 1] || ""}</td>`;
+      tbody.appendChild(tr);
+    }
+    const sc = $("movesScroll");
+    sc.scrollTop = sc.scrollHeight;
+  }
+
+  function updateStatusBanner() {
+    const banner = $("statusBanner");
+    const txt = $("statusText");
+    if (state.outcome.over) {
+      banner.classList.add("outcome");
+      txt.textContent = `Match Complete: ${state.outcome.result} — ${state.outcome.reason}`;
+      return;
+    }
+    banner.classList.remove("outcome");
+    if (state.turn === state.player_color) {
+      txt.textContent = state.in_check
+        ? "Check! Your king is under attack — your move."
+        : "Your move — click or drag a piece on the oak board.";
+    } else {
+      txt.textContent = `${state.humanity.persona.name} is thinking…`;
+    }
+  }
+
+  // ===== CLICK & DRAG INTERACTION =====
+  function onSquarePointerDown(ev, sq, pc) {
+    if (thinking || !isPlayerTurn()) return;
+    if (ev.button !== 0) return;
+
+    // Check if clicking a legal destination of already-selected piece
+    if (selectedSq) {
+      const dests = (state.legal[selectedSq] || []).filter(m => m.to === sq);
+      if (dests.length > 0) {
+        handleMoveChoice(dests);
+        return;
+      }
+    }
+
+    // Selecting own piece
+    const legalFrom = state.legal[sq];
+    if (legalFrom && legalFrom.length > 0) {
+      selectedSq = sq;
+      renderBoard();
+      renderArrows();
+
+      // Begin potential drag
+      dragFrom = sq;
+      dragActive = false;
+      dragStartX = ev.clientX;
+      dragStartY = ev.clientY;
+      const ghost = $("dragGhost");
+      ghost.innerHTML = pieceSvg(pc);
+
+      const onMove = (me) => {
+        if (!dragActive && Math.hypot(me.clientX - dragStartX, me.clientY - dragStartY) > 6) {
+          dragActive = true;
+          ghost.style.display = "block";
+        }
+        if (dragActive) {
+          ghost.style.left = me.clientX + "px";
+          ghost.style.top = me.clientY + "px";
+        }
+      };
+
+      const onUp = (ue) => {
+        window.removeEventListener("pointermove", onMove);
+        window.removeEventListener("pointerup", onUp);
+        ghost.style.display = "none";
+        if (dragActive && dragFrom) {
+          const el = document.elementFromPoint(ue.clientX, ue.clientY);
+          const sqEl = el ? el.closest(".sq") : null;
+          if (sqEl) {
+            const target = sqEl.dataset.sq;
+            const dests = (state.legal[dragFrom] || []).filter(m => m.to === target);
+            if (dests.length > 0) handleMoveChoice(dests);
+          }
+        }
+        dragFrom = null;
+        dragActive = false;
+      };
+
+      window.addEventListener("pointermove", onMove);
+      window.addEventListener("pointerup", onUp);
+    } else {
+      selectedSq = null;
+      renderBoard();
+      renderArrows();
+    }
+  }
+
+  function handleMoveChoice(dests) {
+    if (dests.length === 1 && !dests[0].promo) {
+      playMoveUci(dests[0].uci);
+      return;
+    }
+    // Promotion modal
+    pendingPromo = dests;
+    const box = $("promoChoices");
+    box.innerHTML = "";
+    const isW = state.player_color === "w";
+    const order = ["q", "r", "b", "n"];
+    for (const p of order) {
+      const m = dests.find(x => x.uci.endsWith(p));
+      if (!m) continue;
+      const btn = document.createElement("button");
+      btn.className = "promo-btn";
+      btn.innerHTML = pieceSvg(isW ? p.toUpperCase() : p);
+      btn.onclick = () => {
+        $("promoModal").classList.remove("open");
+        pendingPromo = null;
+        playMoveUci(m.uci);
+      };
+      box.appendChild(btn);
+    }
+    $("promoModal").classList.add("open");
+  }
+
+  // ===== CLOCKS =====
+  function fmtClock(sec) {
+    if (clockBase <= 0) return "∞";
+    const s = Math.max(0, Math.ceil(sec));
+    const m = Math.floor(s / 60);
+    const r = s % 60;
+    return `${m}:${r < 10 ? "0" : ""}${r}`;
+  }
+
+  function updateClockDisplay() {
+    if (!state) return;
+    const topIsWhite = flipped;
+    const topSec = topIsWhite ? whiteSec : blackSec;
+    const botSec = topIsWhite ? blackSec : whiteSec;
+    const topActive = !state.outcome.over && ((topIsWhite && state.turn === "w") || (!topIsWhite && state.turn === "b"));
+    const botActive = !state.outcome.over && !topActive;
+
+    const tc = $("topClock"), bc = $("botClock");
+    tc.textContent = fmtClock(topSec);
+    bc.textContent = fmtClock(botSec);
+    tc.className = "clock-box" + (topActive ? " active" : "") + (clockBase > 0 && topSec < 30 ? " low" : "");
+    bc.className = "clock-box" + (botActive ? " active" : "") + (clockBase > 0 && botSec < 30 ? " low" : "");
+  }
+
+  function startClockLoop() {
+    if (clockTimer) clearInterval(clockTimer);
+    lastTickMs = performance.now();
+    clockTimer = setInterval(() => {
+      if (!state || state.outcome.over || clockBase <= 0 || state.moves_san.length === 0) {
+        lastTickMs = performance.now();
+        return;
+      }
+      const now = performance.now();
+      const dt = (now - lastTickMs) / 1000;
+      lastTickMs = now;
+      if (state.turn === "w") whiteSec = Math.max(0, whiteSec - dt);
+      else blackSec = Math.max(0, blackSec - dt);
+      updateClockDisplay();
+    }, 250);
+  }
+
+  // ===== LIVE ECG HEARTBEAT WAVEFORM & NATURAL BLINKING =====
+  const ecgCanvas = $("ecgCanvas");
+  const ecgCtx = ecgCanvas.getContext("2d");
+  const ecgBuf = new Array(160).fill(0);
+  let ecgPhase = 0;
+
+  function ecgSample(ph, amp) {
+    // Realistic P-QRS-T cardiac waveform over phase [0, 1)
+    if (ph > 0.12 && ph < 0.20) return 0.16 * Math.sin(((ph - 0.12) / 0.08) * Math.PI);
+    if (ph >= 0.25 && ph < 0.28) return -0.18 * ((ph - 0.25) / 0.03);
+    if (ph >= 0.28 && ph < 0.31) return -0.18 + (1.18 * amp) * ((ph - 0.28) / 0.03);
+    if (ph >= 0.31 && ph < 0.35) return amp - (1.35 * amp) * ((ph - 0.31) / 0.04);
+    if (ph >= 0.35 && ph < 0.38) return -0.35 * amp * (1 - (ph - 0.35) / 0.03);
+    if (ph >= 0.48 && ph < 0.62) return 0.28 * Math.sin(((ph - 0.48) / 0.14) * Math.PI);
+    return 0;
+  }
+
+  let lastEcgMs = performance.now();
+  function animateEcg(now) {
+    const dt = Math.min(0.05, (now - lastEcgMs) / 1000);
+    lastEcgMs = now;
+    const bpm = state ? (state.humanity.bpm || 64) : 62;
+    const mood = state ? state.humanity.mood : "calm";
+    const amp = (mood === "daring" || mood === "tense") ? 1.15 : 0.95;
+
+    ecgPhase = (ecgPhase + dt * (bpm / 60)) % 1;
+    ecgBuf.shift();
+    ecgBuf.push(ecgSample(ecgPhase, amp));
+
+    const w = ecgCanvas.width, h = ecgCanvas.height;
+    ecgCtx.clearRect(0, 0, w, h);
+
+    // Faint medical grid line
+    ecgCtx.strokeStyle = "rgba(216, 185, 130, 0.08)";
+    ecgCtx.lineWidth = 1;
+    ecgCtx.beginPath();
+    ecgCtx.moveTo(0, h * 0.62);
+    ecgCtx.lineTo(w, h * 0.62);
+    ecgCtx.stroke();
+
+    const lineColor = mood === "daring" ? "#f2b05c" : (mood === "tense" ? "#ef6b6b" : "#d97777");
+    ecgCtx.strokeStyle = lineColor;
+    ecgCtx.lineWidth = 1.9;
+    ecgCtx.beginPath();
+    for (let i = 0; i < ecgBuf.length; i++) {
+      const x = (i / (ecgBuf.length - 1)) * w;
+      const y = h * 0.62 - ecgBuf[i] * (h * 0.46);
+      if (i === 0) ecgCtx.moveTo(x, y);
+      else ecgCtx.lineTo(x, y);
+    }
+    ecgCtx.stroke();
+
+    // Glowing trace head
+    const lx = w - 2;
+    const ly = h * 0.62 - ecgBuf[ecgBuf.length - 1] * (h * 0.46);
+    ecgCtx.fillStyle = "#ffe5cc";
+    ecgCtx.beginPath();
+    ecgCtx.arc(lx, ly, 2.3, 0, Math.PI * 2);
+    ecgCtx.fill();
+
+    requestAnimationFrame(animateEcg);
+  }
+  requestAnimationFrame(animateEcg);
+
+  // Subtle natural eye blink & thinking glances
+  setInterval(() => {
+    const lidL = $("lidL"), lidR = $("lidR");
+    lidL.setAttribute("height", "8");
+    lidR.setAttribute("height", "8");
+    setTimeout(() => {
+      lidL.setAttribute("height", "0");
+      lidR.setAttribute("height", "0");
+    }, 135);
+  }, 4100);
+
+  setInterval(() => {
+    if (thinking) {
+      const randSq = FILES[Math.floor(Math.random() * 8)] + (2 + Math.floor(Math.random() * 6));
+      updateAvatarGaze(randSq);
+    }
+  }, 750);
+
+  // ===== WIRE CONTROLS =====
+  $("sideWhite").onclick = () => { chosenSide = "w"; renderPersonas(); };
+  $("sideBlack").onclick = () => { chosenSide = "b"; renderPersonas(); };
+
+  $("nodesSlider").oninput = (e) => {
+    chosenNodes = parseInt(e.target.value, 10);
+    $("nodesLabel").textContent = chosenNodes === 0 ? `Persona (${state?.humanity.persona.nodes || 1024})` : `${chosenNodes} nodes`;
+  };
+  $("nodesSlider").onchange = async () => {
+    if (!thinking && state) {
+      state = await api("/api/persona", { nodes: chosenNodes });
+      renderEnginePill();
+    }
+  };
+
+  $("btnNewGame").onclick = startNewGame;
+
+  $("btnUndo").onclick = async () => {
+    if (thinking) return;
+    selectedSq = null;
+    hints = [];
+    state = await api("/api/undo", {});
+    renderAll();
+  };
+
+  $("btnHint").onclick = async () => {
+    if (thinking || !isPlayerTurn()) return;
+    setThinkingUi(true);
+    try {
+      const res = await api("/api/hint", {});
+      hints = res.hints || [];
+      renderArrows();
+      if (hints.length > 0) {
+        const top = hints[0];
+        showToast(`Connectome Hint: ${top.san} (${(top.cp / 100 >= 0 ? "+" : "") + (top.cp / 100).toFixed(2)} · ${res.nps} evals/s)`);
+      }
+    } catch (err) {
+      showToast(err.message);
+    } finally {
+      setThinkingUi(false);
+    }
+  };
+
+  $("btnFlip").onclick = () => {
+    flipped = !flipped;
+    renderBoard();
+    renderStrips();
+    renderEvalBar();
+    renderArrows();
+  };
+
+  $("btnCopyPgn").onclick = async () => {
+    if (!state) return;
+    try {
+      await navigator.clipboard.writeText(state.pgn);
+      showToast("PGN copied to clipboard!");
+    } catch (_) {
+      showToast("Copy failed — use Download .pgn");
+    }
+  };
+
+  $("btnDlPgn").onclick = () => {
+    if (!state) return;
+    const blob = new Blob([state.pgn], { type: "application/x-chess-pgn" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "ragnavoxel_gm_otb.pgn";
+    a.click();
+  };
+
+  // Header toggles
+  $("btn3D").onclick = (e) => {
+    prefs.otb3d = !prefs.otb3d;
+    e.currentTarget.classList.toggle("active", prefs.otb3d);
+    $("boardFrame").classList.toggle("otb-3d", prefs.otb3d);
+  };
+  $("btnEval").onclick = (e) => {
+    prefs.evalBar = !prefs.evalBar;
+    e.currentTarget.classList.toggle("active", prefs.evalBar);
+    $("evalBar").classList.toggle("hidden", !prefs.evalBar);
+  };
+  $("btnGaze").onclick = (e) => {
+    prefs.gaze = !prefs.gaze;
+    e.currentTarget.classList.toggle("active", prefs.gaze);
+    renderBoard();
+    renderArrows();
+  };
+  $("btnAudio").onclick = (e) => {
+    prefs.audio = !prefs.audio;
+    e.currentTarget.classList.toggle("active", prefs.audio);
+  };
+  $("btnVoice").onclick = (e) => {
+    prefs.voice = !prefs.voice;
+    e.currentTarget.classList.toggle("active", prefs.voice);
+    if (prefs.voice && state) speakThought(state.humanity.thought);
+  };
+
+  $("promoModal").onclick = (e) => {
+    if (e.target === $("promoModal")) $("promoModal").classList.remove("open");
+  };
+
+  // Boot!
+  refreshState().catch(err => showToast("Could not connect to OTB server: " + err.message));
+})();
+</script>
+</body>
+</html>

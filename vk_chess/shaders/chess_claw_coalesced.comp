@@ -1,0 +1,27 @@
+#version 460
+// 100% Coalesced-Write Mushroom Body Claw Projection:
+// Each workgroup computes 256 contiguous Kenyon cells for one batch row `m = gl_WorkGroupID.y`.
+// Writes `state[kcOff + m * cells + c]` with 100% coalesced 128-byte transactions while the
+// 245 unique projection inputs in `r[m, 0..K-1]` stay hot in L1/L2 cache!
+//
+// Dispatch: ((cells + 255) / 256, M, 1)
+// a: cells; b: CSR rowptr offset; c: CSR col offset; d: CSR val offset;
+// e: r[M, K] offset in state[]; f: K (kinds stride); g: kc[M, cells] output offset; j: kc_bias offset.
+#include "ec.glsl"
+layout(local_size_x = 256, local_size_y = 1, local_size_z = 1) in;
+
+void main() {
+  uint c = gl_WorkGroupID.x * 256u + gl_LocalInvocationID.x;
+  uint row = gl_WorkGroupID.y;
+  if (c >= pc.a || row >= pc.count) return;
+
+  uint x0 = pc.e + row * pc.f;
+  uint from = ints[pc.b + c];
+  uint to = ints[pc.b + c + 1u];
+  float acc = floats[pc.j + c];
+  for (uint s = from; s < to; ++s) {
+    uint sender = ints[pc.c + s] & 0xFFFFFFu;
+    acc += floats[pc.d + s] * state[x0 + sender];
+  }
+  state[pc.g + row * pc.a + c] = acc;
+}

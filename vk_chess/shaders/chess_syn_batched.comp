@@ -1,0 +1,65 @@
+#version 460
+// 100% Coalesced 64-column FlyEM sparse CSR synapse shader reading transposed rT[K, M]!
+// Every lane tid in 0..63 accesses rT[sender * M + (col0 + tid)] -> contiguous 128-byte cache lines!
+// Modes 0, 1, 2 (within/tuning) also write/scale geT/giT in [rows, M] coalesced layout!
+// Modes 3, 4, 5 (claw/dan) write/scale [row, rows] layout for direct consumption by kwta/mbon.
+//
+// Dispatch: (rows, (count + 63) / 64, 1)
+// a: receivers (rows); b: CSR rowptr offset in ints[]; c: CSR col offset in ints[];
+// d: CSR val offset in floats[]; e: rT[K, M] offset in state[]; f: M (= pc.count);
+// g, h: output offsets in state[]; i: mode (0..5); j: gain/bias offset in floats[]; m: output stride.
+#include "ec.glsl"
+layout(local_size_x = 64, local_size_y = 1, local_size_z = 1) in;
+
+void main() {
+  uint r = gl_WorkGroupID.x;
+  uint row = gl_WorkGroupID.y * 64u + gl_LocalInvocationID.x;
+  if (r >= pc.a) return;
+
+  bool valid = row < pc.count;
+  uint M = pc.count;
+  uint safeRow = min(row, M - 1u);
+  uint from = ints[pc.b + r];
+  uint to = ints[pc.b + r + 1u];
+
+  float vx = 0.0;
+  float vy = 0.0;
+  for (uint s = from; s < to; ++s) {
+    uint sender = ints[pc.c + s] & 0xFFFFFFu;
+    float w = floats[pc.d + s];
+    float sent = w * (valid ? state[pc.e + sender * M + safeRow] : 0.0);
+    if (pc.i <= 1u && w <= 0.0) {
+      vy -= sent;
+    } else {
+      vx += sent;
+    }
+  }
+
+  if (!valid) return;
+
+  if (pc.i <= 2u) {
+    // Coalesced [rows, M] layout for geT / giT!
+    uint y = pc.g + r * M + row;
+    uint y2 = pc.h + r * M + row;
+    if (pc.i == 0u) {
+      state[y] = vx;
+      state[y2] = vy;
+    } else if (pc.i == 1u) {
+      state[y] += vx;
+      state[y2] += vy;
+    } else {
+      float gain = (pc.j != kNone ? floats[pc.j + r] : 1.0) * (1.0 + tanh(vx));
+      state[y] *= gain;
+      state[y2] *= gain;
+    }
+  } else {
+    uint y = pc.g + row * pc.m + r;
+    if (pc.i == 3u) {
+      state[y] = vx + (pc.j != kNone ? floats[pc.j + r] : 0.0);
+    } else if (pc.i == 4u) {
+      state[y] += vx;
+    } else {
+      state[y] = silu(state[y] * (1.0 + tanh(vx)));
+    }
+  }
+}

@@ -1,0 +1,73 @@
+#version 460
+// Fast 2-pass BF16-exact 8-banked radix APL k-WTA shader:
+// Scans top 16 bits (sign + 8-bit exp + 7-bit mantissa = exact BF16 precision matching training!)
+// in 2 byte-wide passes instead of 4, cutting kc VRAM reads by 2x!
+// a: cells to a row; b: where the drives are (state: [row][cell]); c: how many stay above.
+#include "ec.glsl"
+layout(local_size_x = 256) in;
+
+shared uint histBank[8][256];
+shared uint suf[256];
+shared uint chosenBin;
+shared uint chosenAbove;
+
+uint orderOf(float f) {
+  uint u = floatBitsToUint(f);
+  return (u & 0x80000000u) != 0u ? ~u : (u | 0x80000000u);
+}
+
+void main() {
+  uint tid = gl_LocalInvocationID.x;
+  uint bank = tid & 7u;
+  uint cells = pc.a;
+  uint base = pc.b + (pc.n + gl_WorkGroupID.x) * cells;
+  uint rank = pc.c + 1u;
+  uint prefix = 0u;
+
+  for (uint p = 0u; p < 2u; ++p) {
+    uint shift = 24u - 8u * p;
+    for (uint b = 0u; b < 8u; ++b) histBank[b][tid] = 0u;
+    memoryBarrierShared();
+    barrier();
+
+    for (uint i = tid; i < cells; i += 256u) {
+      uint key = orderOf(state[base + i]);
+      if (p == 0u || (key >> 24u) == prefix) {
+        uint bin = (key >> shift) & 255u;
+        atomicAdd(histBank[bank][bin], 1u);
+      }
+    }
+    memoryBarrierShared();
+    barrier();
+
+    uint h = 0u;
+    for (uint b = 0u; b < 8u; ++b) h += histBank[b][tid];
+    suf[tid] = h;
+    memoryBarrierShared();
+    barrier();
+
+    for (uint d = 1u; d < 256u; d <<= 1u) {
+      uint add = (tid + d < 256u) ? suf[tid + d] : 0u;
+      barrier();
+      suf[tid] += add;
+      memoryBarrierShared();
+      barrier();
+    }
+
+    uint above = (tid < 255u) ? suf[tid + 1u] : 0u;
+    if (above < rank && suf[tid] >= rank) {
+      chosenBin = tid;
+      chosenAbove = above;
+    }
+    memoryBarrierShared();
+    barrier();
+
+    rank -= chosenAbove;
+    prefix = (prefix << 8u) | chosenBin;
+    barrier();
+  }
+
+  uint fullKey = (prefix << 16u) | 0x8000u;
+  float held = uintBitsToFloat((fullKey & 0x80000000u) != 0u ? (fullKey & 0x7FFFFFFFu) : ~fullKey);
+  for (uint i = tid; i < cells; i += 256u) state[base + i] = max(state[base + i] - held, 0.0);
+}

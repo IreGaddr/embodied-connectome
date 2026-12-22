@@ -1,0 +1,30 @@
+#version 460
+// Exact exponential-Euler membrane integration reading transposed geT[K, M] & giT[K, M]!
+// Fuses j=0 (cur *= cur_norm) and j=1 (exponential Euler v += settle * (1 - exp(-k * total)))
+// into ONE single dispatch (half the VRAM traffic of 2-pass ec_point.comp!).
+//
+// a: kinds (K); b: v[M, K]; c: geT[K, M]; d: giT[K, M]; e: cur[M, K];
+// g: leak[K]; h: cur_norm[K]; i: k[K]; count: M.
+#include "ec.glsl"
+layout(local_size_x = 64) in;
+
+const float kQuietReversal = -10.0 / 65.0;
+
+void main() {
+  uint gid = gl_GlobalInvocationID.x;
+  uint M = pc.count;
+  uint K = pc.a;
+  if (gid >= M * K) return;
+  uint row = gid / K;
+  uint kind = gid - row * K;
+
+  uint tIdx = kind * M + row;
+  float excite = max(state[pc.c + tIdx], 0.0);
+  float quiet = max(state[pc.d + tIdx], 0.0);
+  float cur = state[pc.e + gid];
+  if (pc.h != kNone) cur *= floats[pc.h + kind];
+
+  float total = floats[pc.g + kind] + excite + quiet;
+  float settle = (excite + quiet * kQuietReversal + cur) / total;
+  state[pc.b + gid] += settle * (1.0 - exp(-floats[pc.i + kind] * total));
+}

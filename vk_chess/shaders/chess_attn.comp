@@ -1,0 +1,88 @@
+#version 460
+// 65-column bidirectional multi-head AxonalAttention with Q/K RMSNorm (ChessConnectome).
+// One workgroup per (board, head): 3 warps (96 threads), threads 0..64 handle columns 0..64.
+// a: heads; b: head_dim (<= 64); c: q_norm offset in floats[]; d: k_norm offset in floats[];
+// e: qkv offset in state[]; f: qkv stride (= 3 * d_attn); g: out offset in state[]; h: out stride (= d_attn).
+#extension GL_EXT_shader_explicit_arithmetic_types_float16 : require
+#include "ec.glsl"
+layout(local_size_x = 96, local_size_y = 1, local_size_z = 1) in;
+
+const uint kCols = 65u;
+
+shared float16_t sK[65u * 64u];
+shared float16_t sV[65u * 64u];
+
+void main() {
+  uint tid = gl_LocalInvocationID.x;
+  uint heads = pc.a;
+  uint D = pc.b;
+  uint dAttn = heads * D;
+  uint wg = gl_WorkGroupID.x;
+  uint board = wg / heads;
+  uint head = wg - board * heads;
+
+  float myQ[64];
+  if (tid < kCols) {
+    uint row = board * kCols + tid;
+    uint qBase = pc.e + row * pc.f + head * D;
+    uint kBase = qBase + dAttn;
+    uint vBase = qBase + 2u * dAttn;
+
+    float qSq = 0.0;
+    float kSq = 0.0;
+    for (uint d = 0u; d < D; ++d) {
+      float qv = state[qBase + d];
+      float kv = state[kBase + d];
+      myQ[d] = qv;
+      qSq += qv * qv;
+      kSq += kv * kv;
+    }
+    float qScale = inversesqrt(qSq / float(D) + 1e-5) * inversesqrt(float(D));
+    float kScale = inversesqrt(kSq / float(D) + 1e-5);
+    uint shOff = tid * 64u;
+    for (uint d = 0u; d < D; ++d) {
+      myQ[d] = myQ[d] * qScale * floats[pc.c + d];
+      float kn = state[kBase + d] * kScale * floats[pc.d + d];
+      sK[shOff + d] = float16_t(kn);
+      sV[shOff + d] = float16_t(state[vBase + d]);
+    }
+  }
+
+  memoryBarrierShared();
+  barrier();
+
+  if (tid >= kCols) return;
+
+  // Pass 1: dot products and max score across all 65 keys.
+  float scores[65];
+  float maxS = -1.0e30;
+  for (uint lk = 0u; lk < kCols; ++lk) {
+    uint kOff = lk * 64u;
+    float dotv = 0.0;
+    for (uint d = 0u; d < D; ++d) {
+      dotv += myQ[d] * float(sK[kOff + d]);
+    }
+    scores[lk] = dotv;
+    maxS = max(maxS, dotv);
+  }
+
+  // Pass 2: softmax weights.
+  float sumW = 0.0;
+  for (uint lk = 0u; lk < kCols; ++lk) {
+    float w = exp(scores[lk] - maxS);
+    scores[lk] = w;
+    sumW += w;
+  }
+  float invSum = 1.0 / max(sumW, 1e-30);
+  for (uint lk = 0u; lk < kCols; ++lk) scores[lk] *= invSum;
+
+  // Pass 3: weighted sum of values -> state[out].
+  uint outBase = pc.g + (board * kCols + tid) * pc.h + head * D;
+  for (uint d = 0u; d < D; ++d) {
+    float acc = 0.0;
+    for (uint lk = 0u; lk < kCols; ++lk) {
+      acc += scores[lk] * float(sV[lk * 64u + d]);
+    }
+    state[outBase + d] = acc;
+  }
+}

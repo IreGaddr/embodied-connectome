@@ -136,7 +136,20 @@ class Synapses(nn.Module):
 
     def conductances(self, rates, threshold=256):
         v = self.values(threshold)
-        return self._through(rates, F.relu(v)), self._through(rates, F.relu(-v))
+        lead = rates.shape[:-1]
+        n = rates.shape[-1]
+        if self.senders is not None and n != self.senders:
+            rates = rates[..., self.sender_index]
+            n = self.senders
+        flat = rates.reshape(-1, n)
+        if self.dense or not flat.is_cuda:
+            ge = _Hop.apply(flat, F.relu(v), self.index, self.shape)
+            gi = _Hop.apply(flat, F.relu(-v), self.index, self.shape)
+        else:
+            ge, gi = kernels.synapses_ei(
+                flat, v, self.rowptr, self.cols, self.t_rowptr, self.t_cols, self.t_order, self.rows, self.shape[0]
+            )
+        return ge.reshape(*lead, self.shape[0]), gi.reshape(*lead, self.shape[0])
 
 
 def share_threshold(share):
@@ -260,16 +273,19 @@ class HumanCorticalExpansion(nn.Module):
         if self._full_partition:
             xp = r.index_select(-1, self.perm)
             parts = torch.split(xp, self.region_sizes, dim=-1)
-            outs = [
-                d(F.silu(g(x)) * u(x))
-                for g, u, d, x in zip(self.gates, self.ups, self.downs, parts)
-            ]
+            outs = []
+            for g, u, d, x in zip(self.gates, self.ups, self.downs, parts):
+                gu = F.linear(x, torch.cat([g.weight, u.weight], dim=0))
+                ga, up = gu.chunk(2, dim=-1)
+                outs.append(d(F.silu(ga) * up))
             return torch.cat(outs, dim=-1).index_select(-1, self.inv_perm).to(r.dtype)
         out = r.new_zeros(r.shape)
         for i in range(len(self.gates)):
             idx = getattr(self, f"idx_{i}")
             xr = r[..., idx]
-            dr = self.downs[i](F.silu(self.gates[i](xr)) * self.ups[i](xr))
+            gu = F.linear(xr, torch.cat([self.gates[i].weight, self.ups[i].weight], dim=0))
+            ga, up = gu.chunk(2, dim=-1)
+            dr = self.downs[i](F.silu(ga) * up)
             out = out.index_copy(-1, idx, dr.to(out.dtype))
         return out
 
@@ -315,7 +331,8 @@ class BrainHop(nn.Module):
         g_excite, g_quiet = self.within.conductances(r, threshold)
         gain = F.softplus(self.syn_gain).to(r.dtype) * (1.0 + torch.tanh(self.tuning(r)))
         g_excite, g_quiet = g_excite * gain, g_quiet * gain
-        current = self.down(F.silu(self.gate(h)) * self.up(h))
+        ga, up = F.linear(h, torch.cat([self.gate.weight, self.up.weight], dim=0)).chunk(2, dim=-1)
+        current = self.down(F.silu(ga) * up)
         if self.cortical is not None:
             current = current + self.cortical(h)
         if pattern is not None:

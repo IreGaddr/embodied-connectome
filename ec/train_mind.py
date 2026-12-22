@@ -20,6 +20,7 @@ import torch.nn.functional as F
 from . import data
 from .codec import LENGTH, LEVELS
 from .mind import ConnectomeMind, MindConfig
+from .optim import MuonWithAuxAdam, configure_rtx5070, enable_blackwell_fp8, make_optimizer, set_optimizer_lr
 from .pattern import PatternSynapses
 from .plan import Plan
 from .run import ROOT, RUNS, Batches, Cost, Log, PowerMeter, Schedule, TargetSchedule, fixed_windows, gpu_free, measure_flops, save
@@ -123,6 +124,12 @@ def main():
     ap.add_argument("--weight-decay", type=float, default=0.1)
     ap.add_argument("--checkpoint", action="store_true")
     ap.add_argument("--compile", action="store_true", help="compile hops with torch.compile")
+    ap.add_argument("--compile-mode", default="default", choices=["default", "reduce-overhead", "max-autotune"],
+                    help="torch.compile mode (reduce-overhead uses CUDA Graphs to eliminate WDDM launch latency)")
+    ap.add_argument("--optim", default="adamw", choices=["adamw", "adamw8bit", "adamw4bit", "muon"],
+                    help="optimizer (adamw8bit/adamw4bit/muon slash VRAM on 12 GB GPUs)")
+    ap.add_argument("--fp8", action="store_true", help="enable Blackwell sm_120 native FP8 Tensor Core linear layers")
+    ap.add_argument("--vram-cap", type=float, default=0.0, help="optional GPU VRAM cap fraction (e.g. 0.86 on Windows WDDM)")
     ap.add_argument("--val-every", type=int, default=250)
     ap.add_argument("--lessons", default=",".join(str(LESSONS / f"lessons_{i}.rvml") for i in range(5)))
     ap.add_argument("--lesson-test", default=str(LESSONS / "lessons_test.rvml"))
@@ -213,10 +220,14 @@ def main():
         settings["base_tokens"] = int(init_weights.get("cost", {}).get("tokens", 0))
         settings["from_weights"] = str(wp)
     config.checkpoint = a.checkpoint
+    configure_rtx5070(vram_cap=settings.get("vram_cap", a.vram_cap))
     torch.manual_seed(1)
     mind = build(config, codec)
     if init_weights is not None:
         mind.load_state_dict(init_weights["model"], strict=True)
+    if settings.get("fp8", a.fp8):
+        n_fp8 = enable_blackwell_fp8(mind)
+        print(f"Blackwell FP8 Tensor Cores enabled on {n_fp8} linear layers", flush=True)
     counts = mind.parameter_counts()
     teacher = Teacher(codec, config.thoughts, ncm_thoughts=settings["ncm_thoughts"], negatives=settings["negatives"],
                       corrupt=settings.get("corrupt", a.corrupt))
@@ -224,18 +235,8 @@ def main():
     batches = Batches("train", length, seed=21)
     windows = fixed_windows("val", length, 96)
 
-    # Proper AdamW decay: decay 2D dense weights, no decay on biases/norms/embeddings/synapse log-strengths.
-    decay, plain = [], []
-    for n, p in mind.named_parameters():
-        if p.ndim < 2 or n.endswith("raw") or "embed" in n or n.startswith("word.") or "which" in n or "place" in n or "pos" in n:
-            plain.append(p)
-        else:
-            decay.append(p)
     wd = settings.get("weight_decay", 0.1)
-    opt = torch.optim.AdamW(
-        [{"params": decay, "weight_decay": wd}, {"params": plain, "weight_decay": 0.0}],
-        lr=a.rate, betas=(0.9, 0.95), fused=True,
-    )
+    opt = make_optimizer(mind, kind=settings.get("optim", a.optim), lr=a.rate, weight_decay=wd)
     cost = Cost()
     rng = np.random.default_rng(31)
     if state:
@@ -347,7 +348,7 @@ def main():
         flops_per_step = state["flops_per_step"]
 
     if a.compile:
-        mind.compile_hops()
+        mind.compile_hops(mode=settings.get("compile_mode", a.compile_mode))
 
     target_nats = float(settings.get("target_nats", 0.0) or 0.0)
     patience = int(settings.get("patience", 0) or 0)
@@ -437,8 +438,7 @@ def main():
     while should_continue():
         if a.stop_after and time.time() - began > a.stop_after * 60:
             break
-        for g in opt.param_groups:
-            g["lr"] = sched(cost.steps)
+        set_optimizer_lr(opt, sched(cost.steps))
         lang, held = draw_person(rng, settings["full"])
         sums = np.zeros(4)
         for _ in range(settings["accumulate"]):

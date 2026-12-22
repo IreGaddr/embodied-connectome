@@ -1,0 +1,34 @@
+#version 460
+// Fast 32x32 shared-memory tiled matrix transpose: dst[K, M] = src[M, K]^T
+// Zero bank conflicts (+1 padded shared tile), 100% coalesced reads and writes!
+// Dispatch: ((K + 31) / 32, (M + 31) / 32, 1)
+// a: M (rows of src); b: K (cols of src); e: src offset in state[]; g: dst offset in state[].
+#include "ec.glsl"
+layout(local_size_x = 32, local_size_y = 8, local_size_z = 1) in;
+
+shared float tile[32][33];
+
+void main() {
+  uint x = gl_WorkGroupID.x * 32u + gl_LocalInvocationID.x;  // k in 0..K-1
+  uint y0 = gl_WorkGroupID.y * 32u + gl_LocalInvocationID.y; // m in 0..M-1
+  uint M = pc.a;
+  uint K = pc.b;
+
+  for (uint j = 0u; j < 32u; j += 8u) {
+    uint m = y0 + j;
+    if (x < K && m < M) {
+      tile[gl_LocalInvocationID.y + j][gl_LocalInvocationID.x] = state[pc.e + m * K + x];
+    }
+  }
+  memoryBarrierShared();
+  barrier();
+
+  uint tx = gl_WorkGroupID.y * 32u + gl_LocalInvocationID.x; // m in 0..M-1
+  uint ty0 = gl_WorkGroupID.x * 32u + gl_LocalInvocationID.y; // k in 0..K-1
+  for (uint j = 0u; j < 32u; j += 8u) {
+    uint k = ty0 + j;
+    if (tx < M && k < K) {
+      state[pc.g + k * M + tx] = tile[gl_LocalInvocationID.x][gl_LocalInvocationID.y + j];
+    }
+  }
+}

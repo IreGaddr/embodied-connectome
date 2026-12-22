@@ -1,0 +1,59 @@
+#version 460
+// Sparse 5%-winner Kenyon-Cell -> MBON compartment projection:
+//   comp[m, c] = sum_{i: kc[m, i] > 0} kc[m, i] * W[i, c]
+// Skips the 95% APL-silenced Kenyon cells using a shared tile compaction buffer, giving ~20x
+// lower VRAM bandwidth than dense GEMM at 16x-64x superhuman KC densities!
+// a: cells (Kenyon cell count); b: compartments (<= 128, even); c: W offset in dense[] (u32 fp16 pairs,
+// [cells, compartments/2]); d: words per KC row (= compartments/2); e: kc offset in state[];
+// g: comp output offset in state[]; pc.n: starting row offset.
+#include "ec.glsl"
+layout(local_size_x = 128, local_size_y = 1, local_size_z = 1) in;
+
+shared uint sIdx[128];
+shared float sVal[128];
+shared uint sCount;
+
+void main() {
+  uint tid = gl_LocalInvocationID.x;
+  uint row = pc.n + gl_WorkGroupID.x;
+  uint cells = pc.a;
+  uint comps = pc.b;
+  uint wWords = pc.d;
+  uint kcBase = pc.e + row * cells;
+
+  float acc = 0.0;
+  for (uint tile = 0u; tile < cells; tile += 128u) {
+    if (tid == 0u) sCount = 0u;
+    memoryBarrierShared();
+    barrier();
+
+    uint cell = tile + tid;
+    if (cell < cells) {
+      float v = state[kcBase + cell];
+      if (v > 0.0) {
+        uint pos = atomicAdd(sCount, 1u);
+        sIdx[pos] = cell;
+        sVal[pos] = v;
+      }
+    }
+    memoryBarrierShared();
+    barrier();
+
+    uint nAct = sCount;
+    if (tid < comps) {
+      uint wordIdx = tid >> 1;
+      bool hi = (tid & 1u) != 0u;
+      for (uint k = 0u; k < nAct; ++k) {
+        uint cIdx = sIdx[k];
+        vec2 pair = unpackHalf2x16(dense[pc.c + cIdx * wWords + wordIdx]);
+        float w = hi ? pair.y : pair.x;
+        acc += sVal[k] * w;
+      }
+    }
+    barrier();
+  }
+
+  if (tid < comps) {
+    state[pc.g + row * comps + tid] = acc;
+  }
+}

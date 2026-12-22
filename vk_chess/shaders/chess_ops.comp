@@ -1,0 +1,96 @@
+#version 460
+// ChessConnectome utility ops (selected by pc.i):
+//   i = 0: Add col_embed[row % 65, d] to state[e + row*a + d]  (a=width, c=col_embed in floats[], count=M)
+//   i = 1: Gather/permute: dst[row, d] = src[row, ints[c + d]] (a=kinds, e=src, g=dst, c=perm in ints[], count=M)
+//   i = 2: Inv-permute add: dst[row, d] += src[row, ints[c + d]] (a=kinds, e=src, g=dst, c=inv_perm in ints[], count=M)
+//   i = 3: Scatter-add MBON outputs: dst[row, ints[c + d]] += src[row, d] (a=n_out, b=kinds, e=src, g=dst, c=outputs in ints[], count=M)
+//   i = 4: Pool WDL input [B, 2*read]: dst[b, d]=h[b,64,d], dst[b, read+d]=mean_{sq=0..63} h[b,sq,d] (a=read, e=h, g=dst, count=B)
+//   i = 5: Bilinear Policy + Action-Value Q heads:
+//          policy[b, f*64 + t] = dot(pf[b,f], pt[b,t]) * invSqrtD
+//          q[b, f*64 + t]      = dot(qf[b,f], qt[b,t]) * invSqrtD + floats[k]
+//          (one workgroup per (b, f), local_size_x=64; a=move_dim, e=pf, f=pt, g=qf, h=qt, j=pol_out, l=q_out, k=q_bias in floats[])
+//   i = 6: Copy promo logits [B, 64, 4] from [B*65, 4] skipping col 64 (e=src, g=dst, count=B)
+#include "ec.glsl"
+layout(local_size_x = 64, local_size_y = 1, local_size_z = 1) in;
+
+void main() {
+  uint tid = gl_LocalInvocationID.x;
+  uint gid = gl_GlobalInvocationID.x;
+
+  if (pc.i == 0u) {
+    uint total = pc.count * pc.a;
+    if (gid >= total) return;
+    uint row = gid / pc.a;
+    uint d = gid - row * pc.a;
+    uint col = row % 65u;
+    state[pc.e + gid] += floats[pc.c + col * pc.a + d];
+  } else if (pc.i == 1u) {
+    uint total = pc.count * pc.a;
+    if (gid >= total) return;
+    uint row = gid / pc.a;
+    uint d = gid - row * pc.a;
+    uint srcIdx = ints[pc.c + d];
+    state[pc.g + gid] = state[pc.e + row * pc.a + srcIdx];
+  } else if (pc.i == 2u) {
+    uint total = pc.count * pc.a;
+    if (gid >= total) return;
+    uint row = gid / pc.a;
+    uint d = gid - row * pc.a;
+    uint srcIdx = ints[pc.c + d];
+    state[pc.g + gid] += state[pc.e + row * pc.a + srcIdx];
+  } else if (pc.i == 3u) {
+    uint total = pc.count * pc.a;
+    if (gid >= total) return;
+    uint row = gid / pc.a;
+    uint d = gid - row * pc.a;
+    uint dstKind = ints[pc.c + d];
+    state[pc.g + row * pc.b + dstKind] += state[pc.e + gid];
+  } else if (pc.i == 4u) {
+    uint total = pc.count * pc.a;
+    if (gid >= total) return;
+    uint b = gid / pc.a;
+    uint d = gid - b * pc.a;
+    uint baseB = pc.e + b * 65u * pc.a;
+    state[pc.g + b * (2u * pc.a) + d] = state[baseB + 64u * pc.a + d];
+    float acc = 0.0;
+    for (uint sq = 0u; sq < 64u; ++sq) {
+      acc += state[baseB + sq * pc.a + d];
+    }
+    state[pc.g + b * (2u * pc.a) + pc.a + d] = acc * (1.0 / 64.0);
+  } else if (pc.i == 5u) {
+    uint wg = gl_WorkGroupID.x;
+    uint b = wg >> 6;
+    uint f = wg & 63u;
+    uint t = tid;
+    uint D = pc.a;
+    float scale = inversesqrt(float(D));
+    uint rowF = b * 65u + f;
+    uint rowT = b * 65u + t;
+    float pDot = 0.0;
+    float qDot = 0.0;
+    uint pfBase = pc.e + rowF * D;
+    uint ptBase = pc.f + rowT * D;
+    uint qfBase = pc.g + rowF * D;
+    uint qtBase = pc.h + rowT * D;
+    for (uint d = 0u; d < D; ++d) {
+      pDot += state[pfBase + d] * state[ptBase + d];
+      qDot += state[qfBase + d] * state[qtBase + d];
+    }
+    uint outIdx = b * 4096u + f * 64u + t;
+    state[pc.j + outIdx] = pDot * scale;
+    state[pc.l + outIdx] = qDot * scale + floats[pc.k];
+  } else if (pc.i == 6u) {
+    uint total = pc.count * 256u;
+    if (gid >= total) return;
+    uint b = gid >> 8;
+    uint rem = gid & 255u;
+    uint sq = rem >> 2;
+    uint p = rem & 3u;
+    state[pc.g + gid] = state[pc.e + (b * 65u + sq) * 4u + p];
+  } else if (pc.i == 7u) {
+    uint total = pc.count * pc.a;
+    if (gid >= total) return;
+    float v = state[pc.e + gid];
+    state[pc.e + gid] = v / (1.0 + exp(-v));
+  }
+}
